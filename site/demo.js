@@ -215,7 +215,7 @@ export function makeDemo(x){
    renderer.toneMappingExposure=.95;
   }
   earth.visible=space&&(b<60||rise);giant.visible=space&&b>=56&&!rise;
-  if(b<56){earth.position.set(0,-141-cv([53.4,0,56,4]),0);earth.scale.setScalar(138);earth.rotation.set(.6,t*.012,.3)}
+  if(b<56){earth.position.set(0,-141-cv([53.4,0,56,4]),0);earth.scale.setScalar(138);earth.rotation.set(1.15,.4,t*.006)}
   else if(!rise){const f=smooth(clamp((b-56)/4));earth.position.set(mix(20,60,f),mix(-146,-190,f),mix(0,120,f));earth.scale.setScalar(mix(138,60,f))}
   else{earth.position.set(-118,cv([71,-92,79,-58]),-150);earth.scale.setScalar(74);earth.rotation.set(.4,1.2+t*.01,.2)}
   if(ring){giant.position.set(-185,-.42,-160);giant.scale.setScalar(64);giant.rotation.set(0,t*.004,0);rings.rotation.set(0,0,0)}

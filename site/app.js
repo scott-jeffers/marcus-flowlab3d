@@ -269,7 +269,7 @@ async function loop(r){
    if(r.gust>0){const n=r.batch,{W,H,D,L,U}=r.p;f=[r.B[0]-L*.95,r.B[1]+L*.6,r.B[2],(.5*L)**2,.9*U/(L/U*.6),0,0,0];r.gust-=n}
    await r.engine.step(r.batch,f);if(r!==run)return;
    r.step+=r.batch;ticks+=r.batch;const b=performance.now();
-   r.batch=r.engine instanceof Thread?Math.round(hold(r.batch*hold(60/(b-a),.6,1.5),2,40)):Math.round(hold(r.batch*(fps>50?1.12:fps<38?.85:1),12,64));
+   r.batch=r.engine instanceof Thread?Math.round(hold(r.batch*hold(60/(b-a),.6,1.5),2,40)):Math.round(hold(r.batch*(fps>52?1.08:fps<42?.85:1),5,40));
    measure(r);if(b-last>90){derive(r);last=b}
    if(b-t0>700){r.rate=1000*ticks/(b-t0);t0=b;ticks=0}
    await wait0(Math.max(0,5-(b-a)));
@@ -390,8 +390,16 @@ const clear=new THREE.Color(0),mirrorM=new THREE.Matrix4();
 function only(list,fn){const all=scene.children.filter(o=>!o.isLight),was=all.map(o=>o.visible);all.forEach(o=>o.visible=list.includes(o));fn();all.forEach((o,i)=>o.visible=was[i])}
 let shade=-1,prev=performance.now(),slow=0,frames=0,fps=45,cnt=0,fpsT=prev;
 const ax=new V3(),from=new V3(),bob=new THREE.Euler();
+// Never queue frames faster than the GPU finishes them: that is what makes a
+// fast display stutter. Draw at up to 60 a second, with at most two in flight.
+const GATE=true,gl=renderer.getContext(),flying=[];
+function clearToDraw(now){
+ if(now-prev<12)return false;
+ while(flying.length){const s=gl.clientWaitSync(flying[0],0,0);if(s===gl.TIMEOUT_EXPIRED)break;gl.deleteSync(flying.shift())}
+ return flying.length<2;
+}
 function frame(now){
- requestAnimationFrame(frame);const dt=Math.min(.05,(now-prev)/1000);prev=now;U.uTime.value+=dt;
+ requestAnimationFrame(frame);if(GATE&&!clearToDraw(now))return;const dt=Math.min(.05,(now-prev)/1000);prev=now;U.uTime.value+=dt;
  if(flight){flight.t=Math.min(1,flight.t+dt/1.5);const e=flight.t<.5?4*flight.t**3:1-(-2*flight.t+2)**3/2;
   const A=new THREE.Spherical().setFromVector3(flight.a.clone().sub(orbit.target)),B=new THREE.Spherical().setFromVector3(flight.b.clone().sub(orbit.target));let dth=B.theta-A.theta;dth-=2*Math.PI*Math.round(dth/(2*Math.PI));
   cam.position.setFromSpherical(new THREE.Spherical(lerp(A.radius,B.radius,e),lerp(A.phi,B.phi,e),A.theta+dth*e)).add(orbit.target);if(flight.t===1)flight=null}
@@ -423,7 +431,8 @@ function frame(now){
  if(volume.visible)only([boat],()=>{renderer.setRenderTarget(depthRT);renderer.clear();renderer.render(scene,cam)});
  [aDrive.visible,aSide.visible]=av;if(++shade%6===0||demo?.on&&shade%3===0)renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(null);renderer.toneMapping=tm;
  composer.render();
- frames++;if(now-fpsT>1500){fps=1000*frames/(now-fpsT);frames=0;fpsT=now;if(!window.HOLD&&fps<34&&dpr>.75&&!document.hidden){if(++slow>1){dpr=Math.max(.75,dpr*.8);size();slow=0}}else slow=0}
+ if(GATE){const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);if(f)flying.push(f);gl.flush()}
+ frames++;if(now-fpsT>1500){fps=1000*frames/(now-fpsT);frames=0;fpsT=now;if(!window.HOLD&&fps<(demo?.on?50:42)&&dpr>.7&&!document.hidden){if(++slow>1){dpr=Math.max(.7,dpr*.85);size();slow=0}}else slow=0}
 }
 demo=makeDemo({THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,getFade:()=>rU.uDim});
 $('play').onclick=()=>{flight=null;demo.start()};
