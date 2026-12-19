@@ -158,7 +158,7 @@ export function makeDemo(x){
   if(document.fullscreenElement)document.exitFullscreen();
   const moved=saved.ui.heading!==ui.heading||saved.ui.main!==ui.main||saved.ui.heel!==ui.heel;
   Object.assign(ui,saved.ui);all.forEach(m=>m.visible=false);water.visible=dome.visible=true;
-  fx.alt.value=0;fx.wave.value=1;fx.bio.value=0;fx.rain.value=0;fx.wide.value=1;fx.hot.value=1;fx.flow=1;fx.sea=1;fx.ring.value.set(-1,-1,-1,-1);fx.trail.value=1;fx.go=1;fx.yaw=0;fx.lean=0;fx.bend=0;if(v3)x.unstage();
+  fx.alt.value=0;fx.wave.value=1;fx.bio.value=0;fx.rain.value=0;fx.wide.value=1;fx.hot.value=1;fx.flow=1;fx.sea=1;fx.ring.value.set(-1,-1,-1,-1);fx.trail.value=1;fx.go=1;fx.floor=0;fx.yaw=0;fx.lean=0;fx.bend=0;if(v3)x.unstage();
   $('veil').style.opacity=0;$('card').style.opacity=0;document.body.classList.remove('demo','idle');
   bloom.strength=saved.bloom;cam.up.set(0,1,0);cam.fov=38;cam.position.copy(saved.pos);orbit.enabled=true;orbit.autoRotate=saved.auto;orbit.target.set(.1,.62,0);
   x.size();x.setSun(ui.sun);x.sync(moved,0);$(x.button).focus({preventScroll:true});
@@ -191,7 +191,7 @@ export function makeDemo(x){
   // gentle course changes: the world turns slowly around the boat, the boat leans and the wake bends
   const turnOn=v3&&!calm&&b>=7&&b<48,yaw=turnOn?.16*Math.sin(t*.13)+.07*Math.sin(t*.31+1.3):0,rate=turnOn?.16*.13*Math.cos(t*.13)+.07*.31*Math.cos(t*.31+1.3):0;
   fx.yaw=yaw;fx.lean=v3?-rate*1.6:0;fx.bend=v3?rate*.9:0;
-  fx.trail.value=v3?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*1.2)):0;fx.go=v3&&b<6.8?0:1;
+  fx.trail.value=v3?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*1.2)):0;fx.go=v3&&b<6.8?0:1;fx.floor=v3&&b>=7&&b<48?.6:0;
 
   /* sea and sky */
   const space=b>=53.4;

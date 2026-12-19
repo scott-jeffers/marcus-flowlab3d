@@ -169,8 +169,8 @@ const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).ro
   float hb=u<.47?.165*sqrt(clamp(u/.47,0.,1.)):mix(.165,.135,clamp((u-.47)/.53,0.,1.));
   float bow=exp(-pow((av-hb-.012)/.026,2.))*step(0.,u)*smoothstep(1.05,.9,u)*mix(1.,.45,clamp(u*1.4,0.,1.));
   float tw=.08+.07*sqrt(max(u-.9,0.)),slick=exp(-v*v/(tw*tw*2.2))*smoothstep(.8,1.05,u)*exp(-max(u-1.,0.)/(1.5+4.*s)),trail=slick*exp(-max(u-1.,0.)/(.7+2.2*s));
-  float h=(arm*div*.9+inside*sin(k*.8*u)*.4)*(.004+.012*s)+bow*.004*s;
-  return vec3(h,(trail*1.1+arm*(.2+.8*smoothstep(.2,1.,div))*exp(-u/2.2)*.9+bow*1.1)*(.25+.75*s),slick*min(s*1.5,1.));
+  float h=(arm*div*.9+inside*sin(k*.8*u)*.4)*(.007+.018*s)+bow*.007*s;
+  return vec3(h,(trail*1.5+arm*(.3+.9*smoothstep(.2,1.,div))*exp(-u/2.6)*1.2+bow*1.6)*(.4+.8*s),slick*min(s*1.5,1.));
  }
  vec2 slope(vec2 p,float px){vec2 g=vec2(0.),wp=vec2(vn(p*1.1),vn(p*2.3+9.))*2.2+vec2(vn(p*5.+3.),vn(p*9.))*.9;float a=.052,k=3.1,t=uTime;
   for(int i=0;i<11;i++){float r=1.35*sin(float(i)*2.4+.6)+.25;vec2 d=vec2(cos(r),sin(r));float fa=exp(-k*px*.9);if(fa<.03)break;float w=dot(p+wp*.5/k,d)*k-t*sqrt(k)*.9+float(i)*3.7+wp.x*1.3;g+=d*cos(w)*a*fa;k*=1.47;a*=.9;}
@@ -207,7 +207,7 @@ const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).ro
    col+=vec3(.05,.95,.85)*foam*edge*uBio*2.2*exp(-uAlt*3.);
   }
   if(wf>.01){vec2 fq=(vW.xz+uScroll)*18.;float tx=fbm(fq+2.5*vn(fq*.35)+vec2(0.,uTime*.4)),f=clamp(wf,0.,1.4);
-   float foam=smoothstep(.66-.3*f,.86-.2*f,tx)*min(f*1.3,1.)+f*.08;
+   float foam=smoothstep(.62-.32*f,.84-.22*f,tx)*min(f*1.5,1.)+f*.14;
    col=mix(col,(uHorizon*.7+uLight*.45+.06)*mix(1.,.3,uNight),clamp(foam,0.,.9));col+=vec3(.05,.95,.85)*foam*uBio*1.6;}
   if(uBio>.001){float R=length(vW.xz),tx=.35+.9*fbm(vW.xz*5.-uTime*.3);vec4 q4=(vec4(R)-uRing*vec4(2.6))/(.03+uRing*.05);vec4 on=step(vec4(0.),uRing)*exp(-q4*q4)*exp(-uRing*1.05);
    col+=mix(vec3(.04,.9,.85),vec3(1.,.28,.2),smoothstep(2.,6.,R))*dot(on,vec4(1.))*tx*uBio*1.5;}
@@ -411,7 +411,7 @@ function stopTour(){if(tour){tour=null;$('polar').textContent='Sail the polar'}}
 $('polar').onclick=()=>{if(tour)return stopTour();const s=Math.sign(ui.heading)||1;tour=[30,40,50,60,75,90,105,120,135,150,170].map(a=>a*s);$('polar').textContent='Stop';ui.heading=tour[0];ui.main=null;sync(true,0)};
 
 const looks=[['wind','Wind'],['pressure','Sail pressure'],['wake','Wake'],['forces','Forces']];
-$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button><button id="play2">Demo 2</button><button id="play3" style="display:none">Demo 3</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
+$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button><button id="play2">Demo 2</button><button id="play3">Demo 3</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
 for(const [k] of looks)$('k-'+k).onclick=e=>{ui[k]=!ui[k];e.currentTarget.setAttribute('aria-pressed',ui[k]);if(run)derive(run)};
 $('info').onclick=()=>$('about').showModal();
 let flight=null;
@@ -457,7 +457,7 @@ function frame(now){
  const r=run;
  // the drawn wake: speed follows the sails' drive, and the sea streams past from bow to stern
  if(r){const a=boatAxes(r.c).aft,go=demo?.on?fx.go:1;wU.uAft.value.set(a[0],a[2]);
-  const tgt=window.HOLDSPD??hold(loads.d/1.1,0,1.25)*go;wk.spd+=(tgt-wk.spd)*(1-Math.exp(-dt/(tgt>wk.spd?2.2:3.5)));
+  const tgt=window.HOLDSPD??Math.max(hold(.35+loads.d/1.1,0,1.3)*go,demo?.on?fx.floor||0:0);wk.spd+=(tgt-wk.spd)*(1-Math.exp(-dt/(tgt>wk.spd?2.2:3.5)));
   const v=(.08+.62*wk.spd)*(ui.playing?1:0);wU.uScroll.value.x=(wU.uScroll.value.x-a[0]*v*dt)%4096;wU.uScroll.value.y=(wU.uScroll.value.y-a[2]*v*dt)%4096}
  wU.uSpd.value=wk.spd;wU.uBend.value=fx.bend||0;
  wU.uTrail.value=lerp(wU.uTrail.value,(demo?.on?fx.trail.value:ui.wake?1:0)*ui.wakeAmt*(r?1:0),.06);
