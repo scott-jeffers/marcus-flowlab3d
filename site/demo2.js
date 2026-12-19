@@ -252,7 +252,7 @@ export function makeDemo(x){
   cam.position.set(look.x+Math.cos(az)*r,g(3),Math.sin(az)*r);
   const floor=b<48?.07:-99;cam.position.y=Math.max(floor,cam.position.y);
   const sh=(b>=32&&b<40?.010:.004)*K*drive*(calm?0:1)*beat;cam.position.x+=sh*Math.sin(t*61);cam.position.y+=sh*Math.sin(t*47+1);
-  cam.up.set(0,1,0);cam.lookAt(look);cam.rotateZ((s.length>11&&!calm&&!v3?g(11):0)*Math.PI/180);
+  cam.up.set(0,1,0);cam.lookAt(look);cam.rotateZ((s.length>11&&!calm&&!wakeOn?g(11):0)*Math.PI/180);
   const fov=g(9)-(2.4*pulse*soft+3.5*down*(b>=7&&b<71?1:0)*soft)*beat;if(Math.abs(fov-cam.fov)>.005){cam.fov=fov;cam.updateProjectionMatrix()}
 
   /* veil: black, cloud, flash */
