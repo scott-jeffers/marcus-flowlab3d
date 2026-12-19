@@ -59,6 +59,9 @@ const shots=[
  [77, 66,74,  .42,1,   7,12,    .5,.5,  36,36],
  [79, 74,80,  1,3,     12,60,   .5,.5,  36,36]];
 
+// Demo 3 holds each shot at least two bars: a shot shorter than that is dropped and the one before it runs on.
+const calmShots=(()=>{const k=shots.slice();for(let i=1;i<k.length;){const e=k[i+1]?.[0]??81.8;if(e-k[i][0]<2){k.splice(i,1);i=1}else i++}return k})();
+
 const noise=`float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float f3(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+11.3;a*=.5;}return s;}`;
@@ -234,13 +237,13 @@ export function makeDemo(x){
   if(warm>0){warm--;for(const m of all){m.visible=true;m.traverse(c=>c.frustumCulled=warm===0)}warp.frustumCulled=false}
 
   /* camera */
-  let i=shots.length-1;while(i&&b<shots[i][0])i--;
-  const s=shots[i],end=shots[i+1]?.[0]??81.8,q=clamp((b-s[0])/(end-s[0])),f=b>=71?smooth(q):q+.12*Math.sin(q*Math.PI*2)*-.5,g=j=>mix(s[j],s[j+1],f);
+  const list=v3?calmShots:shots;let i=list.length-1;while(i&&b<list[i][0])i--;
+  const s=list[i],end=list[i+1]?.[0]??81.8,q=clamp((b-s[0])/(end-s[0])),f=b>=71?smooth(q):q+.12*Math.sin(q*Math.PI*2)*-.5,g=j=>mix(s[j],s[j+1],f);
   const az=g(1)*Math.PI/180,tall=innerWidth<innerHeight?1.5:1.08,r=g(5)*tall;look.set(.08,g(7),0);
   cam.position.set(look.x+Math.cos(az)*r,g(3),Math.sin(az)*r);
   const floor=b<48?.07:-99;cam.position.y=Math.max(floor,cam.position.y);
   const sh=(b>=32&&b<40?.010:.004)*K*drive*(calm?0:1)*beat;cam.position.x+=sh*Math.sin(t*61);cam.position.y+=sh*Math.sin(t*47+1);
-  cam.up.set(0,1,0);cam.lookAt(look);cam.rotateZ((s.length>11&&!calm?g(11):0)*Math.PI/180);
+  cam.up.set(0,1,0);cam.lookAt(look);cam.rotateZ((s.length>11&&!calm&&!v3?g(11):0)*Math.PI/180);
   const fov=g(9)-(2.4*pulse*soft+3.5*down*(b>=7&&b<71?1:0)*soft)*beat;if(Math.abs(fov-cam.fov)>.005){cam.fov=fov;cam.updateProjectionMatrix()}
 
   /* veil: black, cloud, flash */
@@ -251,8 +254,8 @@ export function makeDemo(x){
   else if(beat){for(const z of [7,24,40,56,63,71])if(b>=z&&b<z+.6){c=z>=56?'#fff3e2':'#fff';o=(z===56?.85:z===71?.6:.4)*Math.exp(-(b-z)*9)*(calm?.4:1)}}
   veil.background=c;veil.opacity=o.toFixed(3);
   const card=$('card'),ti=b<4?clamp((t-4)/1.6)*clamp((10.6-t)/1.2):b>=79.1?clamp((t-bar(79.1))/1.8)*clamp((188.6-t)/1.2):0;
-  card.style.opacity=ti;const A=v3?(b<20?['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers']:['Marcus Quigley · Scott Jeffers','Engine: Marcus Quigley. 3D visuals and music: Scott Jeffers. Song: Fear of Loneliness']):b<20?['FlowLab 3D','Created by Marcus Quigley']:['Marcus Quigley','Created FlowLab 3D. Music: Fear of Loneliness'];
-  if(card.firstChild.textContent!==A[0]){card.firstChild.textContent=A[0];card.lastChild.textContent=A[1]}
+  card.style.opacity=ti;const A=v3?(b<20?['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers']:['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers · Song: Fear of Loneliness']):b<20?['FlowLab 3D','Created by Marcus Quigley']:['Marcus Quigley','Created FlowLab 3D. Music: Fear of Loneliness'];
+  if(card.firstChild.textContent!==A[0]||card.lastChild.textContent!==A[1]){card.firstChild.textContent=A[0];card.lastChild.textContent=A[1]}
   if(document.activeElement!==$('dSeek')||!audio.paused){$('dSeek').value=t;$('dSeek').style.setProperty('--p',100*t/188+'%')}
  }
  return me;
