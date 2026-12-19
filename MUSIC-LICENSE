@@ -3,12 +3,15 @@ The music in this repository is NOT covered by the MIT license in LICENSE.
   site/fear-of-loneliness.mp3  ("Fear of Loneliness")
   site/space-sailing.mp3       ("Space Sailing")
 
-Copyright (c) 2026 Scott Jeffers. All rights reserved.
+Copyright (c) 2026 Scott Jeffers.
 
-These recordings are included only so the FlowLab 3D page can play them. You may
-not copy, reuse, remix or redistribute them, on their own or in other projects,
-without written permission from Scott Jeffers. Forks of this repository should
-remove them or replace them with music they have rights to.
+These recordings are licensed under the Creative Commons Attribution-NonCommercial
+4.0 International License (CC BY-NC 4.0):
+https://creativecommons.org/licenses/by-nc/4.0/
+
+You may share and adapt them for non-commercial purposes, as long as you credit
+Scott Jeffers, link to the license and say if you made changes. Commercial use
+needs written permission from Scott Jeffers.
 
 The beat and pitch data measured from the songs (site/score.js, site/score4.js,
 site/notes.js) is part of the code and is covered by the MIT license.
