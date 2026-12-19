@@ -4,6 +4,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {makeDemo} from './demo.js';
 
 // engine.js (a classic script) supplies defaults, params, geometry, makeDinghy,
 // initialize, Compute, Fragment, Thread, boatLoads, boatAxes, sumCoeffs, insideSolid.
@@ -22,6 +23,9 @@ function config(){
   profile:'uniform',ywall:'slip',zwall:'slip',collision:'MRT',model:'off',curve:true,
   heading:ui.heading,mainTrim:main,jibTrim:hold(j+(main-m)*.8,3,80),heel:-Math.sign(ui.heading||1)*ui.heel};
 }
+
+// Dials the music video turns. Everything sits at rest in the normal app.
+const fx={alt:{value:0},wave:{value:1},ring:{value:new THREE.Vector4(-1,-1,-1,-1)},bio:{value:0},rain:{value:0},hue:{value:0},wide:{value:1},hot:{value:1},flow:1,sea:1};
 
 /* ---------- renderer ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'});
@@ -146,15 +150,15 @@ function point(g,from,dir,len){
 const mirrorRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType}),depthRT=new THREE.WebGLRenderTarget(4,4);
 depthRT.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);
 const empty2=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);empty2.needsUpdate=true;
-const wU={...U,uMirror:{value:mirrorRT.texture},uRes:{value:new THREE.Vector2()},uWake:{value:empty2},uBoxA:{value:new V3()},uBoxB:{value:new V3(1,1,1)},uLight:{value:new THREE.Color()}};
+const wU={...U,uAlt:fx.alt,uWave:fx.wave,uRing:fx.ring,uBio:fx.bio,uMirror:{value:mirrorRT.texture},uRes:{value:new THREE.Vector2()},uWake:{value:empty2},uBoxA:{value:new V3()},uBoxB:{value:new V3(1,1,1)},uLight:{value:new THREE.Color()}};
 const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).rotateX(-Math.PI/2),a=g.attributes.position;
  for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i),r=Math.max(Math.abs(x),Math.abs(z)),s=5*r+380*r**7;a.setXYZ(i,x*s/(r||1),0,z*s/(r||1))}return g})(),
  new THREE.ShaderMaterial({uniforms:wU,
- vertexShader:`uniform float uTime;varying vec3 vW;varying float vH;
+ vertexShader:`uniform float uTime,uAlt,uWave;varying vec3 vW;varying float vH;
  void main(){vec3 p=position;float f=1./(1.+dot(p.xz,p.xz)*.02),h=0.;
  for(int i=0;i<6;i++){float k=1.7*pow(1.55,float(i)),a=.45*sin(float(i)*2.4);vec2 d=vec2(cos(a),sin(a));h+=sin(dot(p.xz,d)*k-uTime*sqrt(k)*.95+float(i)*1.9)*.0105/pow(1.45,float(i));}
- p.y+=h*f;vH=h;vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
- fragmentShader:skyGLSL+`uniform sampler2D uMirror,uWake;uniform vec2 uRes;uniform vec3 uDeep,uBoxA,uBoxB,uLight;varying vec3 vW;varying float vH;
+ h*=uWave;p.y+=h*f-uAlt;vH=h;vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+ fragmentShader:skyGLSL+`uniform sampler2D uMirror,uWake;uniform vec2 uRes;uniform vec3 uDeep,uBoxA,uBoxB,uLight;uniform float uWave,uBio,uAlt;uniform vec4 uRing;varying vec3 vW;varying float vH;
  vec2 slope(vec2 p,float px){vec2 g=vec2(0.);float a=.052,k=3.1,t=uTime;
   for(int i=0;i<11;i++){float r=1.35*sin(float(i)*2.4+.6)+.25;vec2 d=vec2(cos(r),sin(r));float w=dot(p,d)*k-t*sqrt(k)*.9+float(i)*3.7+1.4*vn(p*k*.21+float(i));g+=d*cos(w)*a*exp(-k*px*.9);k*=1.47;a*=.9;}
   return g;}
@@ -162,7 +166,7 @@ const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).ro
   vec3 v=cameraPosition-vW;float dist=length(v);v/=dist;
   float far=1./(1.+dist*dist*.0035);
   vec2 g=slope(vW.xz,dist*dist*.0011/max(abs(cameraPosition.y),.12)*.12+dist*.0008)*mix(.5,1.,far);
-  g*=.75+.5*vn(vW.xz*.6-vec2(uTime*.12,0.));
+  g*=(.75+.5*vn(vW.xz*.6-vec2(uTime*.12,0.)))*mix(.12,1.,uWave);
   vec3 n=normalize(vec3(-g.x,1.,-g.y));
   float nv=max(dot(n,v),.02),fr=.02+.98*pow(clamp(1.-nv,0.,1.),5.);fr*=mix(.72,1.,far);
   vec3 r=reflect(-v,n);r.y=abs(r.y);
@@ -182,8 +186,11 @@ const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).ro
    vec3 w=texture2D(uWake,q).rgb;float edge=smoothstep(0.,.08,q.x)*smoothstep(1.,.75,q.x)*smoothstep(0.,.15,q.y)*smoothstep(1.,.85,q.y);
    vec2 fp=vW.xz*vec2(15.,30.)-vec2(uTime*1.7,0.);
    float tex=fbm(fp+2.*vn(fp*.4)),foam=smoothstep(.62-.5*w.r,.9-.4*w.r,tex)*w.r;
-   col=mix(col,(uHorizon*.75+uLight*.35)*mix(1.,.3,uNight),clamp(foam*1.5,0.,.85)*edge);
+   col=mix(col,(uHorizon*.75+uLight*.35)*mix(1.,.3,uNight),clamp(foam*1.5,0.,.85)*edge*exp(-uAlt*3.));
+   col+=vec3(.05,.95,.85)*foam*edge*uBio*2.2*exp(-uAlt*3.);
   }
+  if(uBio>.001){float R=length(vW.xz),tx=.35+.9*fbm(vW.xz*5.-uTime*.3);vec4 q4=(vec4(R)-uRing*vec4(2.6))/(.03+uRing*.05);vec4 on=step(vec4(0.),uRing)*exp(-q4*q4)*exp(-uRing*1.05);
+   col+=mix(vec3(.04,.9,.85),vec3(1.,.28,.2),smoothstep(2.,6.,R))*dot(on,vec4(1.))*tx*uBio*1.5;}
   col=mix(col,sky(normalize(vec3(-v.x,.0,-v.z)),false),smoothstep(60.,330.,dist));
   gl_FragColor=vec4(col,1.);}`}));
 water.frustumCulled=false;scene.add(water);
@@ -192,24 +199,25 @@ water.frustumCulled=false;scene.add(water);
 const small=Math.min(innerWidth,innerHeight)<600,NR=small?1100:2400,NT=64;
 const ribData=new Float32Array(NR*NT*4),ribTex=new THREE.DataTexture(ribData,NT,NR,THREE.RGBAFormat,THREE.FloatType);
 const fadeAttr=new THREE.InstancedBufferAttribute(new Float32Array(NR),1).setUsage(THREE.DynamicDrawUsage);
-const rU={uTex:{value:ribTex},uHead:{value:0},uPx:{value:new THREE.Vector2()},uNight:U.uNight,uWarm:U.uGlow,uDim:{value:1}};
+const rU={uTex:{value:ribTex},uHead:{value:0},uPx:{value:new THREE.Vector2()},uNight:U.uNight,uWarm:U.uGlow,uDim:{value:1},uRain:fx.rain,uHue:fx.hue,uWide:fx.wide,uHot:fx.hot};
 const ribbons=new THREE.Mesh((()=>{const g=new THREE.InstancedBufferGeometry();g.instanceCount=NR;const a=[],ix=[];
  for(let i=0;i<NT;i++){a.push(i,-1,0,i,1,0);if(i<NT-1)ix.push(2*i,2*i+1,2*i+2,2*i+1,2*i+3,2*i+2)}
  g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.setAttribute('aFade',fadeAttr);g.setIndex(ix);return g})(),
  new THREE.ShaderMaterial({uniforms:rU,transparent:true,depthWrite:false,side:THREE.DoubleSide,
- vertexShader:`precision highp sampler2D;uniform sampler2D uTex;uniform int uHead;uniform vec2 uPx;attribute float aFade;varying float vS,vA,vE;
+ vertexShader:`precision highp sampler2D;uniform sampler2D uTex;uniform int uHead;uniform vec2 uPx;uniform float uWide;attribute float aFade;varying float vS,vA,vE,vT;
  vec4 at(int k){return texelFetch(uTex,ivec2((uHead-clamp(k,0,${NT-1})+${NT})%${NT},gl_InstanceID),0);}
  void main(){int k=int(position.x);vec4 a=at(k),b=at(k-1),c=at(k+1);
   vec4 P=projectionMatrix*viewMatrix*vec4(a.xyz,1.),A=projectionMatrix*viewMatrix*vec4(b.xyz,1.),B=projectionMatrix*viewMatrix*vec4(c.xyz,1.);
   vec2 d=(A.xy/A.w-B.xy/B.w)*uPx;float l=length(d);d=l>1e-4?d/l:vec2(1.,0.);
-  float t=1.-position.x/${NT-1}.,w=max(.0046*t*uPx.y*projectionMatrix[1][1]/P.w,1.1);
+  float t=1.-position.x/${NT-1}.,w=max(.0046*t*uWide*uPx.y*projectionMatrix[1][1]/P.w,1.1);
   P.xy+=vec2(-d.y,d.x)*position.y*w/uPx*P.w;gl_Position=P;
-  vS=a.w;vE=position.y;float dev=abs(a.w-1.);
+  vS=a.w;vE=position.y;vT=position.x/64.+float(gl_InstanceID%7)*.035;float dev=abs(a.w-1.);
   vA=t*t*aFade*(.06+.94*smoothstep(.05,.4,dev))*smoothstep(.25,.7,P.w);}`,
- fragmentShader:`uniform float uNight,uDim;varying float vS,vA,vE;
+ fragmentShader:`uniform float uNight,uDim,uRain,uHue,uHot;varying float vS,vA,vE,vT;
  void main(){vec3 slow=vec3(.05,.34,.62),mid=vec3(1.,.97,.9),fast=vec3(1.,.36,.12);
   vec3 c=vS<1.?mix(slow,mid,smoothstep(.35,.95,vS)):mix(mid,fast,smoothstep(1.04,1.32,vS));
-  float e=1.-vE*vE;gl_FragColor=vec4(c*mix(1.15,1.7,uNight),vA*e*uDim*.95);}`}));
+  c=mix(c,.55+.5*cos(6.2832*(uHue+vT*.7+vS*.35+vec3(0.,.33,.62))),uRain)*uHot;
+  float e=max(0.,1.-vE*vE);gl_FragColor=vec4(c*mix(1.15,1.7,uNight),vA*e*uDim*.95);}`}));
 ribbons.frustumCulled=false;ribbons.renderOrder=5;scene.add(ribbons);
 
 /* ---------- wake volume ---------- */
@@ -303,7 +311,7 @@ function spawn(r,i,any){
 }
 function put(r,i,k,q,s){const a=4*(i*NT+k),{L}=r.p;ribData[a]=(q[0]-r.B[0])/L;ribData[a+1]=(q[1]-r.B[1])/L;ribData[a+2]=(q[2]-r.B[2])/L;ribData[a+3]=s}
 function advect(r,dt){
- const {U,L,W}=r.p,box=r.g.objects[0],v=dt*.62*L/U;acc+=dt;const next=acc>.02;if(next){acc=0;head=(head+1)%NT}
+ const {U,L,W}=r.p,box=r.g.objects[0],v=dt*.62*fx.flow*L/U;acc+=dt;const next=acc>.02;if(next){acc=0;head=(head+1)%NT}
  for(let i=0;i<NR;i++){
   let q=seed[i];if(!q){spawn(r,i,true);q=seed[i]}
   const a=smp(r,...q,0),b=smp(r,...q,1),c=smp(r,...q,2),e=[q[0]+a*v,q[1]+b*v,q[2]+c*v];
@@ -347,7 +355,7 @@ $('rSun').oninput=e=>{ui.sun=e.target.value/100;setSun(ui.sun);sync(false)};
 $('gust').onclick=()=>{if(run)run.gust=Math.round(.6*run.p.L/run.p.U)};
 $('tack').onclick=()=>{stopTour();ui.heading=-ui.heading;sync()};
 const pause=()=>{ui.playing=!ui.playing;$('pause').textContent=ui.playing?'Pause':'Resume'};$('pause').onclick=pause;
-addEventListener('keydown',e=>{if($('about').open||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key===' '&&!e.target.closest('button,input')){e.preventDefault();pause()}if(e.key==='g')$('gust').click();if(e.key==='t')$('tack').click()});
+addEventListener('keydown',e=>{if(demo?.on)return;if($('about').open||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key===' '&&!e.target.closest('button,input')){e.preventDefault();pause()}if(e.key==='g')$('gust').click();if(e.key==='t')$('tack').click()});
 $('more').onclick=()=>{const s=$('trim').classList.toggle('show');$('more').setAttribute('aria-expanded',s)};
 // Sail the polar: visit each heading, let the flow settle, log the drive.
 let tour=null;
@@ -355,7 +363,7 @@ function stopTour(){if(tour){tour=null;$('polar').textContent='Sail the polar'}}
 $('polar').onclick=()=>{if(tour)return stopTour();const s=Math.sign(ui.heading)||1;tour=[30,40,50,60,75,90,105,120,135,150,170].map(a=>a*s);$('polar').textContent='Stop';ui.heading=tour[0];ui.main=null;sync(true,0)};
 
 const looks=[['wind','Wind'],['pressure','Sail pressure'],['wake','Wake'],['forces','Forces']];
-$('looks').innerHTML=looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
+$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
 for(const [k] of looks)$('k-'+k).onclick=e=>{ui[k]=!ui[k];e.currentTarget.setAttribute('aria-pressed',ui[k]);if(run)derive(run)};
 $('info').onclick=()=>$('about').showModal();
 let flight=null;
@@ -368,16 +376,17 @@ for(const k in cams)$('c-'+k).onclick=()=>{orbit.autoRotate=false;flight={a:cam.
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4}));
 const bloom=new UnrealBloomPass(new THREE.Vector2(4,4),.32,.55,1.0);
 composer.addPass(new RenderPass(scene,cam));composer.addPass(bloom);composer.addPass(new OutputPass());
+let demo=null;
 let dpr=Math.min(devicePixelRatio||1,2);
 function size(){
  const w=innerWidth,h=innerHeight;cam.aspect=w/h;
  // lift the boat clear of the deck
- cam.setViewOffset(w,h,0,h*(w<860?.11:.125),w,h);cam.updateProjectionMatrix();
+ cam.setViewOffset(w,h,0,demo?.on?0:h*(w<860?.11:.125),w,h);cam.updateProjectionMatrix();
  renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);composer.setPixelRatio(dpr);composer.setSize(w,h);
  const W=Math.floor(w*dpr),H=Math.floor(h*dpr);mirrorRT.setSize(W>>1,H>>1);depthRT.setSize(W,H);wU.uRes.value.set(W,H);rU.uPx.value.set(W/2,H/2);
 }
 addEventListener('resize',size);size();
-const clear=new THREE.Color(0),mirrorM=new THREE.Matrix4().makeScale(1,-1,1);
+const clear=new THREE.Color(0),mirrorM=new THREE.Matrix4();
 function only(list,fn){const all=scene.children.filter(o=>!o.isLight),was=all.map(o=>o.visible);all.forEach(o=>o.visible=list.includes(o));fn();all.forEach((o,i)=>o.visible=was[i])}
 let prev=performance.now(),slow=0,frames=0,fps=60,cnt=0,fpsT=prev;
 const ax=new V3(),from=new V3(),bob=new THREE.Euler();
@@ -386,8 +395,9 @@ function frame(now){
  if(flight){flight.t=Math.min(1,flight.t+dt/1.5);const e=flight.t<.5?4*flight.t**3:1-(-2*flight.t+2)**3/2;
   const A=new THREE.Spherical().setFromVector3(flight.a.clone().sub(orbit.target)),B=new THREE.Spherical().setFromVector3(flight.b.clone().sub(orbit.target));let dth=B.theta-A.theta;dth-=2*Math.PI*Math.round(dth/(2*Math.PI));
   cam.position.setFromSpherical(new THREE.Spherical(lerp(A.radius,B.radius,e),lerp(A.phi,B.phi,e),A.theta+dth*e)).add(orbit.target);if(flight.t===1)flight=null}
- orbit.update();
- const T=U.uTime.value;if(!calm){boat.rotation.copy(bob.set(.009*Math.sin(T*1.1),0,.007*Math.sin(T*.83+1)));boat.position.y=.004*Math.sin(T*1.35)}
+ if(!demo?.on)orbit.update();
+ const T=U.uTime.value;if(!calm){boat.rotation.copy(bob.set(.009*fx.sea*Math.sin(T*1.1),0,.007*fx.sea*Math.sin(T*.83+1)));boat.position.y=.004*fx.sea*Math.sin(T*1.35)}
+ demo?.step(dt);
  const r=run;
  ribbons.visible=ui.wind&&!!r;volume.visible=ui.wake&&!!r&&!!volTex;
  if(r){if(ui.playing&&ui.wind)advect(r,dt);
@@ -400,22 +410,24 @@ function frame(now){
    if(tour){tour.shift();if(tour.length){ui.heading=tour[0];sync(true,0)}else{const s=[...polar].filter(p=>p[0]*ui.heading>0).sort((a,b)=>b[1]-a[1])[0];stopTour();ui.heading=s[0];sync(true,0);say(`Best drive at ${Math.abs(s[0])}°`);setTimeout(()=>say(''),2600)}}}}
  else{aDrive.visible=aSide.visible=false}
  bU.uPress.value=lerp(bU.uPress.value,ui.pressure?1:0,.1);
- rU.uDim.value=lerp(rU.uDim.value,r?1:0,.08);
+ rU.uDim.value=lerp(rU.uDim.value,r?(demo?.on?demo.wind:1):0,.08);
  bU.uSunV.value.copy(U.uSun.value).transformDirection(cam.matrixWorldInverse);bU.uSunC.value.copy(sunLight.color).multiplyScalar(sunLight.intensity);wU.uLight.value.copy(sunLight.color).multiplyScalar(sunLight.intensity*.33);
  cam.updateMatrixWorld();vU.uInvP.value.copy(cam.projectionMatrixInverse);vU.uCamW.value.copy(cam.matrixWorld);
  // boat reflection, then boat depth for the wake volume
  const tm=renderer.toneMapping;renderer.toneMapping=THREE.NoToneMapping;renderer.setClearColor(clear,0);
- boat.updateMatrix();boat.matrixAutoUpdate=false;const keep=boat.matrix.clone();boat.matrix.premultiply(mirrorM);
+ boat.updateMatrix();boat.matrixAutoUpdate=false;const keep=boat.matrix.clone();boat.matrix.premultiply(mirrorM.makeScale(1,-1,1).setPosition(0,-2*fx.alt.value,0));
  const sh=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;
  const av=[aDrive.visible,aSide.visible];aDrive.visible=aSide.visible=false;
- only([boat],()=>{renderer.setRenderTarget(mirrorRT);renderer.clear();renderer.render(scene,cam)});
+ if(water.visible)only([boat],()=>{renderer.setRenderTarget(mirrorRT);renderer.clear();renderer.render(scene,cam)});
  boat.matrix.copy(keep);boat.matrixAutoUpdate=true;
  if(volume.visible)only([boat],()=>{renderer.setRenderTarget(depthRT);renderer.clear();renderer.render(scene,cam)});
  [aDrive.visible,aSide.visible]=av;renderer.shadowMap.autoUpdate=sh;renderer.setRenderTarget(null);renderer.toneMapping=tm;
  composer.render();
  frames++;if(now-fpsT>1500){fps=1000*frames/(now-fpsT);frames=0;fpsT=now;if(!window.HOLD&&fps<34&&dpr>.75&&!document.hidden){if(++slow>1){dpr=Math.max(.75,dpr*.8);size();slow=0}}else slow=0}
 }
+demo=makeDemo({THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,getFade:()=>rU.uDim});
+$('play').onclick=()=>{flight=null;demo.start()};
 window.claude?.hot?.snapshot(()=>({heading:ui.heading,main:ui.main,heel:ui.heel,sun:ui.sun}));
 const boot=d=>{Object.assign(ui,d);setSun(ui.sun);sync(true,0);say('Meshing the boat');cam.position.copy(dest('Chase'));requestAnimationFrame(frame)};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot({});
-window.__lab={ui,cam,orbit,setSun,sync,dest,get run(){return run},get loads(){return loads},polar,get fps(){return fps}};
+window.__lab={demo,ui,cam,orbit,setSun,sync,dest,get run(){return run},get loads(){return loads},polar,get fps(){return fps}};
