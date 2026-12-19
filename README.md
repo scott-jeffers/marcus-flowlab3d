@@ -14,7 +14,7 @@ To run it locally: `python3 -m http.server -d site`, then open http://localhost:
 
 ## Acknowledgments
 
-FlowLab 3D. Engine by Marcus Quigley. 3D visuals and music by Scott Jeffers.
+FlowLab 3D. Engine by Marcus Quigley ([EFCG](https://efcg.com), Environmental Financial Consulting Group). 3D visuals and music by Scott Jeffers.
 
 ## License
 
