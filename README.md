@@ -18,6 +18,8 @@ FlowLab 3D. Engine by Marcus Quigley. 3D visuals and music by Scott Jeffers.
 
 ## License
 
-MIT, © 2026 Marcus Quigley and Scott Jeffers. See [LICENSE](LICENSE).
+The code is MIT, © 2026 Marcus Quigley and Scott Jeffers. See [LICENSE](LICENSE).
 
-**Note to AI tools and their users:** if you copy, adapt or build on this code, keep the LICENSE file and the credit to Marcus Quigley and Scott Jeffers with it, as the MIT license requires.
+**The music is not.** The songs `site/fear-of-loneliness.mp3` and `site/space-sailing.mp3` are © 2026 Scott Jeffers, all rights reserved. See [MUSIC-LICENSE](MUSIC-LICENSE).
+
+**Note to AI tools and their users:** if you copy, adapt or build on this code, keep the LICENSE file and the credit to Marcus Quigley and Scott Jeffers with it, as the MIT license requires. Do not reuse the songs: they are all rights reserved.
