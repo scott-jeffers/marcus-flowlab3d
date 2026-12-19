@@ -163,7 +163,7 @@ const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).ro
  // Drawn wake, in the boat's frame: u is distance aft of the bow, v across. x height, y foam.
  vec3 wakeAt(vec2 p){
   vec2 a=uAft,b=vec2(-a.y,a.x);float u=dot(p,a)+.47,v=dot(p,b);v-=uBend*u*u;
-  float av=abs(v),s=uSpd,fade=exp(-max(u,0.)/(1.4+5.*s)),k=40./(.5+s);
+  float av=abs(v),s=uSpd,vel=.7*s,fade=exp(-max(u,0.)/(1.4+5.*s)),k=6.283/max(2.69*vel*vel,.06)/.8; // Kelvin: transverse wavelength 2πV²/g, 1 unit = 4.2 m
   float e=av-u*.354,w=.03+.075*u,arm=exp(-e*e/(w*w))*smoothstep(-.02,.2,u)*fade;
   float div=sin(k*(.5*u+.87*av)),inside=exp(-av*av/(.003+u*u*.1))*smoothstep(.5,1.3,u)*fade;
   float hb=u<.47?.165*sqrt(clamp(u/.47,0.,1.)):mix(.165,.135,clamp((u-.47)/.53,0.,1.));
@@ -472,9 +472,12 @@ function frame(now){
  demo?.step(dt);
  const r=run;
  // the drawn wake: speed follows the sails' drive, and the sea streams past from bow to stern
- if(r){const a=boatAxes(r.c).aft,go=demo?.on?fx.go:1;wU.uAft.value.set(a[0],a[2]);
+ if(r){const A=boatAxes(r.c).aft,go=demo?.on?fx.go:1;
+  // the boat travels where its bow points, slipped a few degrees to leeward (leeway), so the wake trails a touch to windward
+  const bx=-A[0],bz=-A[2],d=bx,px=1-d*bx,pz=-d*bz,pl=Math.hypot(px,pz)||1,lw=Math.tan(.06*(1.2-Math.min(wk.spd,1)));
+  let vx=bx+px/pl*lw,vz=bz+pz/pl*lw;const vl=Math.hypot(vx,vz);vx/=vl;vz/=vl;wU.uAft.value.set(-vx,-vz);
   const tgt=window.HOLDSPD??Math.max(hold(.35+loads.d/1.1,0,1.3)*go,demo?.on?fx.floor||0:0);wk.spd+=(tgt-wk.spd)*(1-Math.exp(-dt/(tgt>wk.spd?2.2:3.5)));
-  const v=(.08+.62*wk.spd)*(ui.playing?1:0);wU.uScroll.value.x=(wU.uScroll.value.x-a[0]*v*dt)%4096;wU.uScroll.value.y=(wU.uScroll.value.y-a[2]*v*dt)%4096}
+  const v=.7*wk.spd*(ui.playing?1:0);wU.uScroll.value.x=(wU.uScroll.value.x+vx*v*dt)%4096;wU.uScroll.value.y=(wU.uScroll.value.y+vz*v*dt)%4096}
  wU.uSpd.value=wk.spd;wU.uBend.value=fx.bend||0;
  wU.uTrail.value=lerp(wU.uTrail.value,(demo?.on?fx.trail.value:ui.wake?1:0)*ui.wakeAmt*(r?1:0),.06);
  ribbons.visible=ui.wind&&!!r;volume.visible=ui.wake&&!!r&&!!volTex;
