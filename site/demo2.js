@@ -1,5 +1,5 @@
 // Demo 2, the original music video: cut to the beat. With v3 it is Demo 3: the same scenes and cuts with a
-// steady camera, the drawn wake, gentle course changes and a new point of sail at each scene. Everything is a function of the song's clock, so it can be
+// steady camera, the drawn wake, credits for Marcus and Scott, and the boat riding a swell timed to the bar. Everything is a function of the song's clock, so it can be
 // paused, scrubbed or dropped into at any bar and the picture always matches.
 import {BEAT,BAR0,kick,snap,bass,energy} from './score.js';
 const $=id=>document.getElementById(id),BAR=BEAT*4,bar=b=>BAR0+b*BAR;
@@ -63,14 +63,11 @@ const noise=`float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float f3(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+11.3;a*=.5;}return s;}`;
 
-// Demo 3's points of sail, one per scene, swapped at a cut while the next one is solved off screen.
-const legs=[[-99,-78,10],[7,-52,14],[24,-118,8],[32,-44,18],[40,-140,6],[48,-78,10]];
-const legAt=b=>{let i=legs.length-1;while(i&&b<legs[i][0])i--;return i};
 export function makeDemo(x){
  const {THREE,scene,cam,orbit,renderer,ui,fx,U,water,dome,bloom,sunLight,hemi}=x,V=THREE.Vector3,C=h=>new THREE.Color(h);
  const audio=x.audio,v3=!!x.v3;
  const me={on:false,wind:1,clock:null,start,stop,step,audio};
- let warm=0,saved=null,now=0,last=0,idle=0,lastGust=-1,leg=0;
+ let warm=0,saved=null,now=0,last=0,idle=0,lastGust=-1,swellE=0;
 
  /* ---------- deep space ---------- */
  const sU={uNeb:{value:null},uTime:U.uTime,uSun:U.uSun,uGlow:U.uGlow,uSpin:{value:new THREE.Matrix3()},uIn:{value:0},uPulse:{value:0},uA:{value:C('#0e6f7c')},uB:{value:C('#c93a5b')},uC:{value:C('#ff9a4d')}};
@@ -149,7 +146,7 @@ export function makeDemo(x){
   document.body.classList.add('demo');orbit.enabled=false;orbit.autoRotate=false;
   Object.assign(ui,{forces:false,wind:true,wake:false,pressure:false,playing:true});
   if(ui.heading!==-78||ui.main!==null||ui.heel!==10){Object.assign(ui,{heading:-78,main:null,heel:10});x.sync(true,0)}
-  leg=0;fx.trail.value=v3?1:0;fx.go=1;fx.yaw=0;fx.lean=0;fx.bend=0;
+  swellE=0;fx.ride=v3?1:0;fx.trail.value=v3?1:0;fx.go=1;fx.yaw=0;fx.lean=0;fx.bend=0;
   x.sharpen();x.size();warm=3;audio.currentTime=0;x.say('Loading the music');
   audio.play().then(()=>x.say('')).catch(e=>{if(me.on&&e.name!=='AbortError'){stop();x.say('The music could not play');setTimeout(()=>x.say(''),2500)}});wake();
  }
@@ -158,7 +155,7 @@ export function makeDemo(x){
   if(document.fullscreenElement)document.exitFullscreen();
   const moved=saved.ui.heading!==ui.heading||saved.ui.main!==ui.main||saved.ui.heel!==ui.heel;
   Object.assign(ui,saved.ui);all.forEach(m=>m.visible=false);water.visible=dome.visible=true;
-  fx.alt.value=0;fx.wave.value=1;fx.bio.value=0;fx.rain.value=0;fx.wide.value=1;fx.hot.value=1;fx.flow=1;fx.sea=1;fx.ring.value.set(-1,-1,-1,-1);fx.trail.value=1;fx.go=1;fx.floor=0;fx.yaw=0;fx.lean=0;fx.bend=0;if(v3)x.unstage();
+  fx.alt.value=0;fx.wave.value=1;fx.bio.value=0;fx.rain.value=0;fx.wide.value=1;fx.hot.value=1;fx.flow=1;fx.sea=1;fx.ring.value.set(-1,-1,-1,-1);fx.trail.value=1;fx.ride=1;fx.swellAmp=fx.swellPhase=null;fx.go=1;fx.floor=0;fx.yaw=0;fx.lean=0;fx.bend=0;
   $('veil').style.opacity=0;$('card').style.opacity=0;document.body.classList.remove('demo','idle');
   bloom.strength=saved.bloom;cam.up.set(0,1,0);cam.fov=38;cam.position.copy(saved.pos);orbit.enabled=true;orbit.autoRotate=saved.auto;orbit.target.set(.1,.62,0);
   x.size();x.setSun(ui.sun);x.sync(moved,0);$(x.button).focus({preventScroll:true});
@@ -184,19 +181,14 @@ export function makeDemo(x){
   const drive=b<7||(b>=48&&b<55.5)||b>=71?.25:1,pulse=clamp(Math.exp(-phase*4.2)*.55*drive+K*.6*drive,0,1.2),down=Math.exp(-(((b%1)+1)%1)*7)*drive;
   const soft=calm?.25:1,beat=v3?0:1; // Demo 3 keeps the camera off the beat
 
-  /* Demo 3: a new point of sail per scene, solved ahead and swapped at the cut */
-  if(v3&&me.clock===null){const i=legAt(b),n=legs[i+1];
-   if(i!==leg){leg=i;const [,h,e]=legs[i];if(ui.heading!==h||ui.heel!==e){x.stage({heading:h,heel:e,main:null});x.swap()}}
-   else if(n&&b>n[0]-6)x.stage({heading:n[1],heel:n[2],main:null});}
-  // gentle course changes: the world turns slowly around the boat, the boat leans and the wake bends
-  const turnOn=v3&&!calm&&b>=7&&b<48,yaw=turnOn?.16*Math.sin(t*.13)+.07*Math.sin(t*.31+1.3):0,rate=turnOn?.16*.13*Math.cos(t*.13)+.07*.31*Math.cos(t*.31+1.3):0;
-  fx.yaw=yaw;fx.lean=v3?-rate*1.6:0;fx.bend=v3?rate*.9:0;
-  fx.trail.value=v3?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*1.2)):0;fx.go=v3&&b<6.8?0:1;fx.floor=v3&&b>=7&&b<48?.6:0;
+  fx.trail.value=v3?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*1.2)):0;fx.go=v3&&b<6.8?0:1;
+  // the swell rolls under the boat once a bar, crest on the downbeat, and grows with the bass over a couple of bars
+  if(v3){swellE+=(B-swellE)*(1-Math.exp(-dt/2.5));fx.swellAmp=(b<6.6?.004:.016+.07*swellE)*(b<48?1:Math.max(0,1-(b-48)/2));fx.swellPhase=2*Math.PI*b}fx.floor=v3&&b>=7&&b<48?.6:0;
 
   /* sea and sky */
   const space=b>=53.4;
   ui.sun=cv([-1,.0,6,.02,9,.1,15,.34,20,.4,24,.66,30,.73,32,.83,38,.88,40.5,1]);x.setSun(ui.sun);
-  if(fx.yaw){U.uSun.value.applyAxisAngle(new V(0,1,0),fx.yaw);sunLight.position.copy(U.uSun.value).multiplyScalar(5)}
+  
   if(b<7)renderer.toneMappingExposure*=cv([-1,.42,6.6,.62,7,1]);
   if(b>38&&!space)U.uGlow.value.multiplyScalar(cv([38,1,41,.5]));
   fx.wave.value=cv([6.6,.07,7.4,.75,24,.8,31.5,1,33,1.75,39,1.7,40.5,.7,47,.55,48,.25]);
@@ -244,7 +236,7 @@ export function makeDemo(x){
   /* camera */
   let i=shots.length-1;while(i&&b<shots[i][0])i--;
   const s=shots[i],end=shots[i+1]?.[0]??81.8,q=clamp((b-s[0])/(end-s[0])),f=b>=71?smooth(q):q+.12*Math.sin(q*Math.PI*2)*-.5,g=j=>mix(s[j],s[j+1],f);
-  const az=g(1)*Math.PI/180+fx.yaw,tall=innerWidth<innerHeight?1.5:1.08,r=g(5)*tall;look.set(.08,g(7),0);
+  const az=g(1)*Math.PI/180,tall=innerWidth<innerHeight?1.5:1.08,r=g(5)*tall;look.set(.08,g(7),0);
   cam.position.set(look.x+Math.cos(az)*r,g(3),Math.sin(az)*r);
   const floor=b<48?.07:-99;cam.position.y=Math.max(floor,cam.position.y);
   const sh=(b>=32&&b<40?.010:.004)*K*drive*(calm?0:1)*beat;cam.position.x+=sh*Math.sin(t*61);cam.position.y+=sh*Math.sin(t*47+1);
