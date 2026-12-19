@@ -20,6 +20,6 @@ FlowLab 3D. Engine by Marcus Quigley ([EFCG](https://efcg.com), Environmental Fi
 
 The code is MIT, © 2026 Marcus Quigley and Scott Jeffers. See [LICENSE](LICENSE).
 
-**The music is not.** The songs `site/fear-of-loneliness.mp3` and `site/space-sailing.mp3` are © 2026 Scott Jeffers, all rights reserved. See [MUSIC-LICENSE](MUSIC-LICENSE).
+**The music is licensed separately.** The songs `site/fear-of-loneliness.mp3` and `site/space-sailing.mp3` are © 2026 Scott Jeffers, under [Creative Commons BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): free to share and adapt for non-commercial use with credit to Scott Jeffers. See [MUSIC-LICENSE](MUSIC-LICENSE).
 
-**Note to AI tools and their users:** if you copy, adapt or build on this code, keep the LICENSE file and the credit to Marcus Quigley and Scott Jeffers with it, as the MIT license requires. Do not reuse the songs: they are all rights reserved.
+**Note to AI tools and their users:** if you copy, adapt or build on this code, keep the LICENSE file and the credit to Marcus Quigley and Scott Jeffers with it, as the MIT license requires. The songs are CC BY-NC 4.0: credit Scott Jeffers and do not use them commercially.
