@@ -98,12 +98,12 @@ export function makeDemo(x){
  const ball=new THREE.SphereGeometry(1,128,64);
  const earth=new THREE.Mesh(ball,new THREE.ShaderMaterial({uniforms:{uSun:U.uSun,uTime:U.uTime},vertexShader:vs,fragmentShader:noise+lit+`uniform float uTime;
   void main(){vec3 p=normalize(vP),n=normalize(vN),v=normalize(cameraPosition-vW);
-   float h=f3(p*2.3+3.)+.28*f3(p*9.),land=smoothstep(.63,.67,h),ice=smoothstep(.78,.9,abs(p.y)+.1*h);
-   vec3 g=mix(vec3(.05,.19,.07),vec3(.42,.31,.16),smoothstep(.66,.82,h+.2*f3(p*5.))),s=vec3(.008,.055,.14);
+   float h=f3(p*2.3+3.)+.28*f3(p*9.),land=smoothstep(.645,.675,h),ice=smoothstep(.78,.9,abs(p.y)+.1*h);
+   vec3 g=mix(vec3(.05,.19,.07),vec3(.42,.31,.16),smoothstep(.66,.82,h+.2*f3(p*5.))),s=vec3(.012,.10,.26);
    vec3 c=mix(mix(s,g,land),vec3(.85),ice);float l=dot(n,uSun),day=smoothstep(-.12,.35,l);
-   vec3 r=reflect(-v,n);c=c*day*.85+(1.-land)*pow(max(dot(r,uSun),0.),40.)*vec3(1.,.75,.45)*.7;
+   vec3 r=reflect(-v,n);c=c*day*.85+(1.-land)*pow(max(dot(r,uSun),0.),40.)*vec3(1.,.75,.45)*.35;
    c+=vec3(1.,.62,.25)*land*(1.-day)*step(.69,n3(p*90.))*smoothstep(.45,.65,n3(p*14.))*1.1;
-   float cl=smoothstep(.47,.78,f3(p*vec3(4.,7.,4.)+f3(p*6.+uTime*.004)*1.4)+.55*(f3(p*vec3(24.,34.,24.)+f3(p*40.))-.5));c=mix(c,vec3(.62,.66,.7)*(.02+day),cl*.8);
+   float cl=smoothstep(.56,.84,f3(p*vec3(4.,7.,4.)+f3(p*6.+uTime*.004)*1.4)+.55*(f3(p*vec3(24.,34.,24.)+f3(p*40.))-.5));c=mix(c,vec3(.62,.66,.7)*(.02+day),cl*.8);
    float rim=pow(1.-max(dot(n,v),0.),3.);c+=vec3(.2,.55,1.)*rim*(.06+.75*smoothstep(-.35,.4,l));
    c+=vec3(1.,.4,.12)*rim*exp(-l*l*30.)*.9;gl_FragColor=vec4(c,1.);}`}));
  const air=new THREE.Mesh(ball,new THREE.ShaderMaterial({uniforms:{uSun:U.uSun},transparent:true,depthWrite:false,side:THREE.BackSide,blending:THREE.AdditiveBlending,vertexShader:vs,
@@ -215,7 +215,7 @@ export function makeDemo(x){
    renderer.toneMappingExposure=.95;
   }
   earth.visible=space&&(b<60||rise);giant.visible=space&&b>=56&&!rise;
-  if(b<56){earth.position.set(0,-141-cv([53.4,0,56,4]),0);earth.scale.setScalar(138);earth.rotation.set(1.15,.4,t*.006)}
+  if(b<56){earth.position.set(0,-141-cv([53.4,0,56,4]),0);earth.scale.setScalar(138);earth.rotation.set(1.15,2.8,.4+(t-124)*.004)}
   else if(!rise){const f=smooth(clamp((b-56)/4));earth.position.set(mix(20,60,f),mix(-146,-190,f),mix(0,120,f));earth.scale.setScalar(mix(138,60,f))}
   else{earth.position.set(-118,cv([71,-92,79,-58]),-150);earth.scale.setScalar(74);earth.rotation.set(.4,1.2+t*.01,.2)}
   if(ring){giant.position.set(-185,-.42,-160);giant.scale.setScalar(64);giant.rotation.set(0,t*.004,0);rings.rotation.set(0,0,0)}
