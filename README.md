@@ -2,7 +2,11 @@
 
 A 3D flow lab that runs in the browser: a Laser-style dinghy in live simulated wind.
 
-- `app/` is the open-water mockup. `engine.js` is Marcus Quigley's solver, unchanged; `app.js` is the new 3D view.
-- `site/` is what GitHub Pages publishes. **Anything in it is public**, even while this repo is private. It holds only a placeholder for now.
+**Try it:** https://scott-jeffers.github.io/marcus-flowlab3d/
 
-To run the app locally: `python3 -m http.server -d app`, then open http://localhost:8000
+Everything in `site/` is published to that public page on each push to `main`.
+
+- `site/engine.js` is Marcus Quigley's flow solver and Laser hull, unchanged.
+- `site/app.js` and `site/index.html` are the 3D view and controls.
+
+To run it locally: `python3 -m http.server -d site`, then open http://localhost:8000
