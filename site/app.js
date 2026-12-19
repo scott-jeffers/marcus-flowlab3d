@@ -413,7 +413,7 @@ function stopTour(){if(tour){tour=null;$('polar').textContent='Sail the polar'}}
 $('polar').onclick=()=>{if(tour)return stopTour();const s=Math.sign(ui.heading)||1;tour=[30,40,50,60,75,90,105,120,135,150,170].map(a=>a*s);$('polar').textContent='Stop';ui.heading=tour[0];ui.main=null;sync(true,0)};
 
 const looks=[['wind','Wind'],['pressure','Sail pressure'],['wake','Wake'],['forces','Forces']];
-$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button><button id="play2">Demo 2</button><button id="play3">Demo 3</button><button id="play4">Demo 4</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
+$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button><button id="play2">Demo 2</button><button id="play3">Demo 3</button><button id="play4">Demo 4</button><button id="play5">Demo 5</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
 for(const [k] of looks)$('k-'+k).onclick=e=>{ui[k]=!ui[k];e.currentTarget.setAttribute('aria-pressed',ui[k]);if(run)derive(run)};
 $('info').onclick=()=>$('about').showModal();
 let flight=null;
@@ -515,6 +515,7 @@ setTimeout(()=>fetch('space-sailing.mp3').then(r=>r.ok?r.blob():Promise.reject()
 setTimeout(()=>fetch('fear-of-loneliness.mp3').then(r=>r.ok?r.blob():Promise.reject()).then(b=>{if(!demo?.on)audio.src=URL.createObjectURL(b)}).catch(()=>{}),2500);
 const kit={THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,sharpen:()=>{dpr=Math.max(dpr,Math.min(devicePixelRatio||1,1));slow=0},getFade:()=>rU.uDim,stage,swap,unstage};
 const films={play:makeDemo({...kit,audio,button:'play'}),play2:makeDemo2({...kit,audio,button:'play2'}),play3:makeDemo2({...kit,audio,button:'play3',v3:true}),
+ play5:makeDemo2({...kit,audio,button:'play5',v5:true}),
  // Demo 4: the same story, scenes moved onto Space Sailing's sections: [story bar, song second]
  play4:makeDemo2({...kit,audio:audio4,button:'play4',v3:true,song:{...score4,title:'Space Sailing',
   anchors:[[-.95,0],[7,24.7],[24,44.7],[32,58.1],[40,80.4],[48,100.5],[53.4,107.2],[56,111.6],[63,127.2],[71,142.8],[79.1,167.3],[81.8,181.7]]}})};

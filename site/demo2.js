@@ -1,4 +1,5 @@
-// Demo 2, the original music video: cut to the beat. With v3 it is Demo 3: the same scenes and cuts with a
+// Demo 2, the original music video: cut to the beat. With v5 it is Demo 5: Demo 2 exactly, plus the wake,
+// minus the camera's beat zooms, shakes, flashes and glow pulses, with new credits. With v3 it is Demo 3: the same scenes and cuts with a
 // steady camera, the drawn wake, credits for Marcus and Scott, and the boat riding a swell timed to the bar. Everything is a function of the song's clock, so it can be
 // paused, scrubbed or dropped into at any bar and the picture always matches.
 import {BEAT,BAR0,kick,snap,bass,energy} from './score.js';
@@ -65,7 +66,7 @@ float f3(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+11.3;a
 
 export function makeDemo(x){
  const {THREE,scene,cam,orbit,renderer,ui,fx,U,water,dome,bloom,sunLight,hemi}=x,V=THREE.Vector3,C=h=>new THREE.Color(h);
- const audio=x.audio,v3=!!x.v3,song=x.song,title=song?.title||'Fear of Loneliness';
+ const audio=x.audio,v3=!!x.v3,v5=!!x.v5,wakeOn=v3||v5,song=x.song,title=song?.title||'Fear of Loneliness';
  // Demo 4 plays the same story to another song: the song's clock is mapped onto the story's clock by anchors
  // [story bar, song second], so each scene lands on the right section. Beats, swell and sound come from the song.
  const sBEAT=song?song.BEAT:BEAT,sBAR0=song?song.BAR0:BAR0,LEN=song?song.LENGTH:188,tr=song||{kick,snap,bass,energy};
@@ -155,7 +156,7 @@ export function makeDemo(x){
   document.body.classList.add('demo');orbit.enabled=false;orbit.autoRotate=false;
   Object.assign(ui,{forces:false,wind:true,wake:false,pressure:false,playing:true});
   if(ui.heading!==-78||ui.main!==null||ui.heel!==10){Object.assign(ui,{heading:-78,main:null,heel:10});x.sync(true,0)}
-  swellE=0;fx.ride=v3?1:0;fx.trail.value=v3?1:0;fx.go=1;fx.yaw=0;fx.lean=0;fx.bend=0;
+  swellE=0;fx.ride=v3?1:0;fx.trail.value=wakeOn?1:0;fx.go=1;fx.yaw=0;fx.lean=0;fx.bend=0;
   x.sharpen();x.size();warm=3;audio.currentTime=0;x.say('Loading the music');
   audio.play().then(()=>x.say('')).catch(e=>{if(me.on&&e.name!=='AbortError'){stop();x.say('The music could not play');setTimeout(()=>x.say(''),2500)}});wake();
  }
@@ -188,11 +189,11 @@ export function makeDemo(x){
   const rt=now,t=toStory(rt),b=(t-BAR0)/BAR,phase=(((rt-sBAR0)/sBEAT)%1+1)%1,cv=k=>curve(t,k);
   const K=read(tr.kick,rt),S=read(tr.snap,rt),B=read(tr.bass,rt),E=read(tr.energy,rt);
   const drive=b<7||(b>=48&&b<55.5)||b>=71?.25:1,pulse=clamp(Math.exp(-phase*4.2)*.55*drive+K*.6*drive,0,1.2),down=Math.exp(-(((b%1)+1)%1)*7)*drive;
-  const soft=calm?.25:1,beat=v3?0:1; // Demo 3 keeps the camera off the beat
+  const soft=calm?.25:1,beat=wakeOn?0:1; // Demo 3, 4 and 5 keep the camera off the beat
 
-  fx.trail.value=v3?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*4)):0;fx.go=v3&&b<6.8?0:1;
+  fx.trail.value=wakeOn?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*4)):0;fx.go=wakeOn&&b<6.8?0:1;
   // the swell rolls under the boat once a bar, crest on the downbeat, and grows with the bass over a couple of bars
-  if(v3){swellE+=(B-swellE)*(1-Math.exp(-dt/2.5));fx.swellAmp=(b<6.6?.004:.016+.07*swellE)*(b<48?1:Math.max(0,1-(b-48)/2));fx.swellPhase=2*Math.PI*(song?(rt-sBAR0)/(4*sBEAT):b)}fx.floor=v3&&b>=7&&b<48?.6:0;
+  if(v3){swellE+=(B-swellE)*(1-Math.exp(-dt/2.5));fx.swellAmp=(b<6.6?.004:.016+.07*swellE)*(b<48?1:Math.max(0,1-(b-48)/2));fx.swellPhase=2*Math.PI*(song?(rt-sBAR0)/(4*sBEAT):b)}fx.floor=wakeOn&&b>=7&&b<48?.6:0;
 
   /* sea and sky */
   const space=b>=53.4;
@@ -230,12 +231,12 @@ export function makeDemo(x){
    renderer.toneMappingExposure=.95;
   }
   // Demo 3 and 4 have no flash to hide a change, so Earth sinks away slowly and the giant drifts in from far off
-  earth.visible=space&&(b<(v3?63:60)||rise);giant.visible=space&&b>=(v3?53.4:56)&&!rise;
+  earth.visible=space&&(b<(wakeOn?63:60)||rise);giant.visible=space&&b>=(wakeOn?53.4:56)&&!rise;
   if(b<56){earth.position.set(0,-141-cv([53.4,0,56,4]),0);earth.scale.setScalar(138);earth.rotation.set(1.15,2.8,.4+(t-124)*.004)}
-  else if(!rise){const f=smooth(clamp((b-56)/(v3?7:4)));earth.position.set(mix(20,60,f),mix(-146,-190,f),mix(0,120,f));earth.scale.setScalar(mix(138,60,f))}
+  else if(!rise){const f=smooth(clamp((b-56)/(wakeOn?7:4)));earth.position.set(mix(20,60,f),mix(-146,-190,f),mix(0,120,f));earth.scale.setScalar(mix(138,60,f))}
   else{earth.position.set(-118,cv([71,-92,79,-58]),-150);earth.scale.setScalar(74);earth.rotation.set(.4,1.2+t*.01,.2)}
   if(ring){giant.position.set(-185,-.42,-160);giant.scale.setScalar(64);giant.rotation.set(0,t*.004,0);rings.rotation.set(0,0,0)}
-  else{const d=v3?mix(3.5,1,smooth(clamp((b-53.4)/5))):1;giant.position.set(-190*d,cv([56,30,63,58])*d,-135*d);giant.scale.setScalar(34);giant.rotation.set(.42,t*.01,-.38)}
+  else{const d=wakeOn?mix(3.5,1,smooth(clamp((b-53.4)/5))):1;giant.position.set(-190*d,cv([56,30,63,58])*d,-135*d);giant.scale.setScalar(34);giant.rotation.set(.42,t*.01,-.38)}
   rgU.uFlow.value=(t-bar(63))*(b>69?9:6.5);
   const w=b>=55.5&&b<56?smooth((b-55.5)*2):b>=56&&b<71?cv([56,1,57,.32,62.8,.22,63,.9,64,.18,69,.3,70.9,1]):0;
   warp.visible=w>0;warpU.uAm.value=w*(.7+.5*pulse);warpU.uLen.value=.15+w*w*16;warpU.uGo.value=b<56?(b-55.5)*.6:.3+(t-bar(56))*.22+(b>=69?(t-bar(69))**2*.06:0);
@@ -262,7 +263,7 @@ export function makeDemo(x){
   else if(beat){for(const z of [7,24,40,56,63,71])if(b>=z&&b<z+.6){c=z>=56?'#fff3e2':'#fff';o=(z===56?.85:z===71?.6:.4)*Math.exp(-(b-z)*9)*(calm?.4:1)}}
   veil.background=c;veil.opacity=o.toFixed(3);
   const card=$('card'),ti=b<4?clamp((t-4)/1.6)*clamp((10.6-t)/1.2):b>=79.1?clamp((t-bar(79.1))/1.8)*clamp((188.6-t)/1.2):0;
-  card.style.opacity=ti;const A=v3?(b<20?['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers']:['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers · Song: '+title]):b<20?['FlowLab 3D','Created by Marcus Quigley']:['Marcus Quigley','Created FlowLab 3D. Music: Fear of Loneliness'];
+  card.style.opacity=ti;const A=v5?['FlowLab 3D','Engine: Marcus Quigley · 3D Visuals and Music: Scott Jeffers']:v3?(b<20?['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers']:['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers · Song: '+title]):b<20?['FlowLab 3D','Created by Marcus Quigley']:['Marcus Quigley','Created FlowLab 3D. Music: Fear of Loneliness'];
   if(card.firstChild.textContent!==A[0]||card.lastChild.textContent!==A[1]){card.firstChild.textContent=A[0];card.lastChild.textContent=A[1]}
   if(document.activeElement!==$('dSeek')||!audio.paused){$('dSeek').value=rt;$('dSeek').style.setProperty('--p',100*rt/LEN+'%')}
  }
