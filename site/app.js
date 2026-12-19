@@ -7,7 +7,6 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {makeDemo} from './demo.js';
 import {makeDemo as makeDemo2} from './demo2.js';
 import * as score4 from './score4.js';
-import * as notes4 from './notes4.js';
 
 // engine.js (a classic script) supplies defaults, params, geometry, makeDinghy,
 // initialize, Compute, Fragment, Thread, boatLoads, boatAxes, sumCoeffs, insideSolid.
@@ -517,7 +516,7 @@ setTimeout(()=>fetch('fear-of-loneliness.mp3').then(r=>r.ok?r.blob():Promise.rej
 const kit={THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,sharpen:()=>{dpr=Math.max(dpr,Math.min(devicePixelRatio||1,1));slow=0},getFade:()=>rU.uDim,stage,swap,unstage};
 const films={play:makeDemo({...kit,audio,button:'play'}),play2:makeDemo2({...kit,audio,button:'play2'}),play3:makeDemo2({...kit,audio,button:'play3',v3:true}),
  // Demo 4: the same story, scenes moved onto Space Sailing's sections: [story bar, song second]
- play4:makeDemo2({...kit,audio:audio4,button:'play4',v3:true,song:{...score4,...notes4,title:'Space Sailing',
+ play4:makeDemo2({...kit,audio:audio4,button:'play4',v3:true,song:{...score4,title:'Space Sailing',
   anchors:[[-.95,0],[7,24.7],[24,44.7],[32,58.1],[40,80.4],[48,100.5],[53.4,107.2],[56,111.6],[63,127.2],[71,142.8],[79.1,167.3],[81.8,181.7]]}})};
 demo=films.play;
 for(const k in films)$(k).onclick=()=>{if(demo.on)return;flight=null;demo=films[k];demo.start()};

@@ -74,8 +74,6 @@ export function makeDemo(x){
  const toSong=b=>{const A=ANCH;if(!A)return oldT(b);let i=1;while(i<A.length-1&&b>A[i][0])i++;const [b0,s0]=A[i-1],[b1,s1]=A[i];return s0+(s1-s0)*(b-b0)/(b1-b0)};
  // hold every shot at least ~4.4 s of the song (two bars of the first)
  const calmShots=(()=>{const k=shots.filter(s=>s[0]!==40);for(let i=1;i<k.length;){const e=k[i+1]?.[0]??81.8;if(toSong(e)-toSong(k[i][0])<4.4){k.splice(i,1);i=1}else i++}return k})();
- let tune=null,keepNotes=null;
- if(song){tune=new THREE.DataTexture(song.notes,song.FRAMES,song.BANDS,THREE.RedFormat);tune.minFilter=tune.magFilter=THREE.LinearFilter;tune.needsUpdate=true}
  const me={on:false,wind:1,clock:null,start,stop,step,audio};
  let warm=0,saved=null,now=0,last=0,idle=0,lastGust=-1,swellE=0;
 
@@ -152,7 +150,7 @@ export function makeDemo(x){
  /* ---------- controls ---------- */
  function start(){
   if(me.on)return;bind();x.stopTour();paint();sU.uNeb.value=neb.texture;
-  $('dSeek').max=LEN;if(tune){keepNotes=fx.notes.value;fx.notes.value=tune}
+  $('dSeek').max=LEN;
   saved={ui:{...ui},pos:cam.position.clone(),auto:orbit.autoRotate,bloom:bloom.strength};me.on=true;now=last=0;lastGust=-1;
   document.body.classList.add('demo');orbit.enabled=false;orbit.autoRotate=false;
   Object.assign(ui,{forces:false,wind:true,wake:false,pressure:false,playing:true});
@@ -166,7 +164,7 @@ export function makeDemo(x){
   if(document.fullscreenElement)document.exitFullscreen();
   const moved=saved.ui.heading!==ui.heading||saved.ui.main!==ui.main||saved.ui.heel!==ui.heel;
   Object.assign(ui,saved.ui);all.forEach(m=>m.visible=false);water.visible=dome.visible=true;
-  fx.alt.value=0;fx.wave.value=1;fx.bio.value=0;fx.rain.value=0;fx.wide.value=1;fx.hot.value=1;fx.flow=1;fx.sea=1;fx.ring.value.set(-1,-1,-1,-1);fx.trail.value=1;fx.ride=1;fx.music.value=0;if(tune)fx.notes.value=keepNotes;$('dSeek').max=188;fx.swellAmp=fx.swellPhase=null;fx.go=1;fx.floor=0;fx.yaw=0;fx.lean=0;fx.bend=0;
+  fx.alt.value=0;fx.wave.value=1;fx.bio.value=0;fx.rain.value=0;fx.wide.value=1;fx.hot.value=1;fx.flow=1;fx.sea=1;fx.ring.value.set(-1,-1,-1,-1);fx.trail.value=1;fx.ride=1;$('dSeek').max=188;fx.swellAmp=fx.swellPhase=null;fx.go=1;fx.floor=0;fx.yaw=0;fx.lean=0;fx.bend=0;
   $('veil').style.opacity=0;$('card').style.opacity=0;document.body.classList.remove('demo','idle');
   bloom.strength=saved.bloom;cam.up.set(0,1,0);cam.fov=38;cam.position.copy(saved.pos);orbit.enabled=true;orbit.autoRotate=saved.auto;orbit.target.set(.1,.62,0);
   x.size();x.setSun(ui.sun);x.sync(moved,0);$(x.button).focus({preventScroll:true});
@@ -245,17 +243,10 @@ export function makeDemo(x){
   // Draw every planet once behind the opening black, so nothing compiles mid-song.
   if(warm>0){warm--;for(const m of all){m.visible=true;m.traverse(c=>c.frustumCulled=warm===0)}warp.frustumCulled=false}
 
-  /* Demo 4: a richer wind. The sail plays the song into it (pitch is height, distance is time), the streams run
-     wider and brighter with the slow bass, and a soft aurora shimmer runs through them. Nothing lands on a beat. */
-  if(song){const air=b>=48&&b<56,glow=.5+.5*read(tr.energy,rt);
-   fx.music.value=air?0:.9;fx.song.value=rt*song.RATE/song.FRAMES;
-   fx.wide.value=fx.wide.value*1.25+.5*swellE;fx.hot.value*=1.1+.25*glow;fx.rain.value=Math.max(fx.rain.value,.28+.2*swellE);
-   fx.hue.value=rt*.02;bloom.strength*=1.2+.25*glow;}
-
   /* camera */
   const list=v3?calmShots:shots;let i=list.length-1;while(i&&b<list[i][0])i--;
   const s=list[i],end=list[i+1]?.[0]??81.8,q=clamp((b-s[0])/(end-s[0])),f=b>=71?smooth(q):q+.12*Math.sin(q*Math.PI*2)*-.5,g=j=>mix(s[j],s[j+1],f);
-  const az=g(1)*Math.PI/180,tall=innerWidth<innerHeight?1.5:1.08,r=g(5)*tall;look.set(.08,g(7),0);
+  const az=g(1)*Math.PI/180,tall=innerWidth<innerHeight?1.5:1.08,r=(song&&b<48?Math.max(g(5),2.9):g(5))*tall;look.set(.08,g(7),0); // Demo 4 stays wider on the water
   cam.position.set(look.x+Math.cos(az)*r,g(3),Math.sin(az)*r);
   const floor=b<48?.07:-99;cam.position.y=Math.max(floor,cam.position.y);
   const sh=(b>=32&&b<40?.010:.004)*K*drive*(calm?0:1)*beat;cam.position.x+=sh*Math.sin(t*61);cam.position.y+=sh*Math.sin(t*47+1);
