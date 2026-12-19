@@ -60,7 +60,8 @@ const shots=[
  [79, 74,80,  1,3,     12,60,   .5,.5,  36,36]];
 
 // Demo 3 holds each shot at least two bars: a shot shorter than that is dropped and the one before it runs on.
-const calmShots=(()=>{const k=shots.slice();for(let i=1;i<k.length;){const e=k[i+1]?.[0]??81.8;if(e-k[i][0]<2){k.splice(i,1);i=1}else i++}return k})();
+const calmShots=(()=>{const k=shots.filter(s=>s[0]!==40); // and no overhead shot at the start of the night
+ for(let i=1;i<k.length;){const e=k[i+1]?.[0]??81.8;if(e-k[i][0]<2){k.splice(i,1);i=1}else i++}return k})();
 
 const noise=`float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -184,7 +185,7 @@ export function makeDemo(x){
   const drive=b<7||(b>=48&&b<55.5)||b>=71?.25:1,pulse=clamp(Math.exp(-phase*4.2)*.55*drive+K*.6*drive,0,1.2),down=Math.exp(-(((b%1)+1)%1)*7)*drive;
   const soft=calm?.25:1,beat=v3?0:1; // Demo 3 keeps the camera off the beat
 
-  fx.trail.value=v3?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*1.2)):0;fx.go=v3&&b<6.8?0:1;
+  fx.trail.value=v3?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*4)):0;fx.go=v3&&b<6.8?0:1;
   // the swell rolls under the boat once a bar, crest on the downbeat, and grows with the bass over a couple of bars
   if(v3){swellE+=(B-swellE)*(1-Math.exp(-dt/2.5));fx.swellAmp=(b<6.6?.004:.016+.07*swellE)*(b<48?1:Math.max(0,1-(b-48)/2));fx.swellPhase=2*Math.PI*b}fx.floor=v3&&b>=7&&b<48?.6:0;
 
@@ -203,6 +204,7 @@ export function makeDemo(x){
 
   /* the wind is the instrument */
   me.wind=b<7?cv([5,0,6.8,.12])+(b>6.85?.9:0):b>=74?cv([74,1,78.6,0]):1;
+  if(v3&&b>=48)me.wind*=b<56?Math.max(0,1-(b-48)/1.2):smooth(clamp(b-56)); // no wind once airborne; it returns with the warp
   fx.flow=cv([6.5,.35,7,1,15,1.15,24,1,32,1.55,40,1.1,47,1,48,.4,53,.5,55.4,.6,56,1.7,63,1.9,69,2.4,70.9,2.8,71.1,.45,78,.4])*(1+.25*pulse*soft);
   fx.rain.value=cv([38,0,41,.5,47,.75,49,.35,55,.5,56.2,.85,63,.6,69,1,71.2,.35,79,.2]);
   fx.hue.value=t*.035+.12*down+(b>=63?.35:0);
