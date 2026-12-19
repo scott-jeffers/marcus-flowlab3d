@@ -229,12 +229,13 @@ export function makeDemo(x){
    sunLight.position.copy(U.uSun.value).multiplyScalar(5);sunLight.color.set('#ffe3c4');sunLight.intensity=2;hemi.intensity=.42+.5*sU.uPulse.value;hemi.color.set(b<63?'#4f9fb8':'#b98a86');
    renderer.toneMappingExposure=.95;
   }
-  earth.visible=space&&(b<60||rise);giant.visible=space&&b>=56&&!rise;
+  // Demo 3 and 4 have no flash to hide a change, so Earth sinks away slowly and the giant drifts in from far off
+  earth.visible=space&&(b<(v3?63:60)||rise);giant.visible=space&&b>=(v3?53.4:56)&&!rise;
   if(b<56){earth.position.set(0,-141-cv([53.4,0,56,4]),0);earth.scale.setScalar(138);earth.rotation.set(1.15,2.8,.4+(t-124)*.004)}
-  else if(!rise){const f=smooth(clamp((b-56)/4));earth.position.set(mix(20,60,f),mix(-146,-190,f),mix(0,120,f));earth.scale.setScalar(mix(138,60,f))}
+  else if(!rise){const f=smooth(clamp((b-56)/(v3?7:4)));earth.position.set(mix(20,60,f),mix(-146,-190,f),mix(0,120,f));earth.scale.setScalar(mix(138,60,f))}
   else{earth.position.set(-118,cv([71,-92,79,-58]),-150);earth.scale.setScalar(74);earth.rotation.set(.4,1.2+t*.01,.2)}
   if(ring){giant.position.set(-185,-.42,-160);giant.scale.setScalar(64);giant.rotation.set(0,t*.004,0);rings.rotation.set(0,0,0)}
-  else{giant.position.set(-190,cv([56,30,63,58]),-135);giant.scale.setScalar(34);giant.rotation.set(.42,t*.01,-.38)}
+  else{const d=v3?mix(3.5,1,smooth(clamp((b-53.4)/5))):1;giant.position.set(-190*d,cv([56,30,63,58])*d,-135*d);giant.scale.setScalar(34);giant.rotation.set(.42,t*.01,-.38)}
   rgU.uFlow.value=(t-bar(63))*(b>69?9:6.5);
   const w=b>=55.5&&b<56?smooth((b-55.5)*2):b>=56&&b<71?cv([56,1,57,.32,62.8,.22,63,.9,64,.18,69,.3,70.9,1]):0;
   warp.visible=w>0;warpU.uAm.value=w*(.7+.5*pulse);warpU.uLen.value=.15+w*w*16;warpU.uGo.value=b<56?(b-55.5)*.6:.3+(t-bar(56))*.22+(b>=69?(t-bar(69))**2*.06:0);
