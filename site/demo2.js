@@ -59,17 +59,23 @@ const shots=[
  [77, 66,74,  .42,1,   7,12,    .5,.5,  36,36],
  [79, 74,80,  1,3,     12,60,   .5,.5,  36,36]];
 
-// Demo 3 holds each shot at least two bars: a shot shorter than that is dropped and the one before it runs on.
-const calmShots=(()=>{const k=shots.filter(s=>s[0]!==40); // and no overhead shot at the start of the night
- for(let i=1;i<k.length;){const e=k[i+1]?.[0]??81.8;if(e-k[i][0]<2){k.splice(i,1);i=1}else i++}return k})();
-
 const noise=`float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float f3(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+11.3;a*=.5;}return s;}`;
 
 export function makeDemo(x){
  const {THREE,scene,cam,orbit,renderer,ui,fx,U,water,dome,bloom,sunLight,hemi}=x,V=THREE.Vector3,C=h=>new THREE.Color(h);
- const audio=x.audio,v3=!!x.v3;
+ const audio=x.audio,v3=!!x.v3,song=x.song,title=song?.title||'Fear of Loneliness';
+ // Demo 4 plays the same story to another song: the song's clock is mapped onto the story's clock by anchors
+ // [story bar, song second], so each scene lands on the right section. Beats, swell and sound come from the song.
+ const sBEAT=song?song.BEAT:BEAT,sBAR0=song?song.BAR0:BAR0,LEN=song?song.LENGTH:188,tr=song||{kick,snap,bass,energy};
+ const ANCH=song?.anchors,oldT=b=>BAR0+b*BAR;
+ const toStory=rt=>{const A=ANCH;if(!A)return rt;let i=1;while(i<A.length-1&&rt>A[i][1])i++;const [b0,s0]=A[i-1],[b1,s1]=A[i];return oldT(b0+(b1-b0)*(rt-s0)/(s1-s0))};
+ const toSong=b=>{const A=ANCH;if(!A)return oldT(b);let i=1;while(i<A.length-1&&b>A[i][0])i++;const [b0,s0]=A[i-1],[b1,s1]=A[i];return s0+(s1-s0)*(b-b0)/(b1-b0)};
+ // hold every shot at least ~4.4 s of the song (two bars of the first)
+ const calmShots=(()=>{const k=shots.filter(s=>s[0]!==40);for(let i=1;i<k.length;){const e=k[i+1]?.[0]??81.8;if(toSong(e)-toSong(k[i][0])<4.4){k.splice(i,1);i=1}else i++}return k})();
+ let tune=null,keepNotes=null;
+ if(song){tune=new THREE.DataTexture(song.notes,song.FRAMES,song.BANDS,THREE.RedFormat);tune.minFilter=tune.magFilter=THREE.LinearFilter;tune.needsUpdate=true}
  const me={on:false,wind:1,clock:null,start,stop,step,audio};
  let warm=0,saved=null,now=0,last=0,idle=0,lastGust=-1,swellE=0;
 
@@ -146,6 +152,7 @@ export function makeDemo(x){
  /* ---------- controls ---------- */
  function start(){
   if(me.on)return;bind();x.stopTour();paint();sU.uNeb.value=neb.texture;
+  $('dSeek').max=LEN;if(tune){keepNotes=fx.notes.value;fx.notes.value=tune}
   saved={ui:{...ui},pos:cam.position.clone(),auto:orbit.autoRotate,bloom:bloom.strength};me.on=true;now=last=0;lastGust=-1;
   document.body.classList.add('demo');orbit.enabled=false;orbit.autoRotate=false;
   Object.assign(ui,{forces:false,wind:true,wake:false,pressure:false,playing:true});
@@ -159,7 +166,7 @@ export function makeDemo(x){
   if(document.fullscreenElement)document.exitFullscreen();
   const moved=saved.ui.heading!==ui.heading||saved.ui.main!==ui.main||saved.ui.heel!==ui.heel;
   Object.assign(ui,saved.ui);all.forEach(m=>m.visible=false);water.visible=dome.visible=true;
-  fx.alt.value=0;fx.wave.value=1;fx.bio.value=0;fx.rain.value=0;fx.wide.value=1;fx.hot.value=1;fx.flow=1;fx.sea=1;fx.ring.value.set(-1,-1,-1,-1);fx.trail.value=1;fx.ride=1;fx.swellAmp=fx.swellPhase=null;fx.go=1;fx.floor=0;fx.yaw=0;fx.lean=0;fx.bend=0;
+  fx.alt.value=0;fx.wave.value=1;fx.bio.value=0;fx.rain.value=0;fx.wide.value=1;fx.hot.value=1;fx.flow=1;fx.sea=1;fx.ring.value.set(-1,-1,-1,-1);fx.trail.value=1;fx.ride=1;fx.music.value=0;if(tune)fx.notes.value=keepNotes;$('dSeek').max=188;fx.swellAmp=fx.swellPhase=null;fx.go=1;fx.floor=0;fx.yaw=0;fx.lean=0;fx.bend=0;
   $('veil').style.opacity=0;$('card').style.opacity=0;document.body.classList.remove('demo','idle');
   bloom.strength=saved.bloom;cam.up.set(0,1,0);cam.fov=38;cam.position.copy(saved.pos);orbit.enabled=true;orbit.autoRotate=saved.auto;orbit.target.set(.1,.62,0);
   x.size();x.setSun(ui.sun);x.sync(moved,0);$(x.button).focus({preventScroll:true});
@@ -169,7 +176,7 @@ export function makeDemo(x){
  addEventListener('pointermove',wake);addEventListener('pointerdown',wake);
  const bind=()=>{$('dExit').onclick=stop;$('dPause').onclick=toggle;audio.onended=stop;
  audio.onplay=audio.onpause=()=>{$('dPause').textContent=audio.paused?'Play':'Pause';wake()};
- function go(t){audio.currentTime=clamp(t,0,188);now=audio.currentTime;lastGust=-1}
+ function go(t){audio.currentTime=clamp(t,0,LEN);now=audio.currentTime;lastGust=-1}
  $('dSeek').oninput=e=>go(+e.target.value)};
  const root=document.documentElement;if(!root.requestFullscreen)$('dFull').hidden=true;
  $('dFull').onclick=()=>document.fullscreenElement?document.exitFullscreen():root.requestFullscreen?.()?.catch?.(()=>{});
@@ -180,14 +187,14 @@ export function makeDemo(x){
   if(!me.on)return;
   // audio.currentTime can tick coarsely: glide between ticks, snap if far off
   if(me.clock!==null)now=me.clock;else{const a=audio.currentTime;if(!audio.paused&&audio.readyState>2)now+=dt;const d=a-now;now+=Math.abs(d)>.12?d:d*.1}
-  const t=now,b=(t-BAR0)/BAR,phase=(((t-BAR0)/BEAT)%1+1)%1,cv=k=>curve(t,k);
-  const K=read(kick,t),S=read(snap,t),B=read(bass,t),E=read(energy,t);
+  const rt=now,t=toStory(rt),b=(t-BAR0)/BAR,phase=(((rt-sBAR0)/sBEAT)%1+1)%1,cv=k=>curve(t,k);
+  const K=read(tr.kick,rt),S=read(tr.snap,rt),B=read(tr.bass,rt),E=read(tr.energy,rt);
   const drive=b<7||(b>=48&&b<55.5)||b>=71?.25:1,pulse=clamp(Math.exp(-phase*4.2)*.55*drive+K*.6*drive,0,1.2),down=Math.exp(-(((b%1)+1)%1)*7)*drive;
   const soft=calm?.25:1,beat=v3?0:1; // Demo 3 keeps the camera off the beat
 
   fx.trail.value=v3?(b<6.6?0:1)*(b<48?1:Math.max(0,1-(b-48)*4)):0;fx.go=v3&&b<6.8?0:1;
   // the swell rolls under the boat once a bar, crest on the downbeat, and grows with the bass over a couple of bars
-  if(v3){swellE+=(B-swellE)*(1-Math.exp(-dt/2.5));fx.swellAmp=(b<6.6?.004:.016+.07*swellE)*(b<48?1:Math.max(0,1-(b-48)/2));fx.swellPhase=2*Math.PI*b}fx.floor=v3&&b>=7&&b<48?.6:0;
+  if(v3){swellE+=(B-swellE)*(1-Math.exp(-dt/2.5));fx.swellAmp=(b<6.6?.004:.016+.07*swellE)*(b<48?1:Math.max(0,1-(b-48)/2));fx.swellPhase=2*Math.PI*(song?(rt-sBAR0)/(4*sBEAT):b)}fx.floor=v3&&b>=7&&b<48?.6:0;
 
   /* sea and sky */
   const space=b>=53.4;
@@ -198,7 +205,7 @@ export function makeDemo(x){
   fx.wave.value=cv([6.6,.07,7.4,.75,24,.8,31.5,1,33,1.75,39,1.7,40.5,.7,47,.55,48,.25]);
   fx.sea=cv([6.6,.3,8,1,31,1.2,33,4.2,39,4,41,1,48,.5]);
   fx.bio.value=b<39.5||b>52?0:cv([39.5,0,40,1,47.5,1,49,.35,51,0])*(.65+.5*pulse);
-  for(let i=0,k=Math.floor((t-BAR0)/BEAT);i<4;i++){const age=t-(BAR0+(k-i)*BEAT);fx.ring.value.setComponent(i,b>=40&&b<48.1?age:b>=48.1&&b<49.5?age+.0:-1)}
+  for(let i=0,k=Math.floor((rt-sBAR0)/sBEAT);i<4;i++){const age=rt-(sBAR0+(k-i)*sBEAT);fx.ring.value.setComponent(i,b>=40&&b<48.1?age:b>=48.1&&b<49.5?age+.0:-1)}
   fx.alt.value=b<48?0:cv([48,0,48.6,.06,50,1.1,52,9,53.5,34]);
   water.visible=!space;dome.visible=!space;
 
@@ -238,6 +245,13 @@ export function makeDemo(x){
   // Draw every planet once behind the opening black, so nothing compiles mid-song.
   if(warm>0){warm--;for(const m of all){m.visible=true;m.traverse(c=>c.frustumCulled=warm===0)}warp.frustumCulled=false}
 
+  /* Demo 4: a richer wind. The sail plays the song into it (pitch is height, distance is time), the streams run
+     wider and brighter with the slow bass, and a soft aurora shimmer runs through them. Nothing lands on a beat. */
+  if(song){const air=b>=48&&b<56,glow=.5+.5*read(tr.energy,rt);
+   fx.music.value=air?0:.9;fx.song.value=rt*song.RATE/song.FRAMES;
+   fx.wide.value=fx.wide.value*1.25+.5*swellE;fx.hot.value*=1.1+.25*glow;fx.rain.value=Math.max(fx.rain.value,.28+.2*swellE);
+   fx.hue.value=rt*.02;bloom.strength*=1.2+.25*glow;}
+
   /* camera */
   const list=v3?calmShots:shots;let i=list.length-1;while(i&&b<list[i][0])i--;
   const s=list[i],end=list[i+1]?.[0]??81.8,q=clamp((b-s[0])/(end-s[0])),f=b>=71?smooth(q):q+.12*Math.sin(q*Math.PI*2)*-.5,g=j=>mix(s[j],s[j+1],f);
@@ -256,9 +270,9 @@ export function makeDemo(x){
   else if(beat){for(const z of [7,24,40,56,63,71])if(b>=z&&b<z+.6){c=z>=56?'#fff3e2':'#fff';o=(z===56?.85:z===71?.6:.4)*Math.exp(-(b-z)*9)*(calm?.4:1)}}
   veil.background=c;veil.opacity=o.toFixed(3);
   const card=$('card'),ti=b<4?clamp((t-4)/1.6)*clamp((10.6-t)/1.2):b>=79.1?clamp((t-bar(79.1))/1.8)*clamp((188.6-t)/1.2):0;
-  card.style.opacity=ti;const A=v3?(b<20?['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers']:['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers · Song: Fear of Loneliness']):b<20?['FlowLab 3D','Created by Marcus Quigley']:['Marcus Quigley','Created FlowLab 3D. Music: Fear of Loneliness'];
+  card.style.opacity=ti;const A=v3?(b<20?['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers']:['FlowLab 3D','Engine by Marcus Quigley · 3D visuals and music by Scott Jeffers · Song: '+title]):b<20?['FlowLab 3D','Created by Marcus Quigley']:['Marcus Quigley','Created FlowLab 3D. Music: Fear of Loneliness'];
   if(card.firstChild.textContent!==A[0]||card.lastChild.textContent!==A[1]){card.firstChild.textContent=A[0];card.lastChild.textContent=A[1]}
-  if(document.activeElement!==$('dSeek')||!audio.paused){$('dSeek').value=t;$('dSeek').style.setProperty('--p',100*t/188+'%')}
+  if(document.activeElement!==$('dSeek')||!audio.paused){$('dSeek').value=rt;$('dSeek').style.setProperty('--p',100*rt/LEN+'%')}
  }
  return me;
 }
