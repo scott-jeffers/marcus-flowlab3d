@@ -26,7 +26,7 @@ function config(o={}){
 }
 
 // Dials the music video turns. Everything sits at rest in the normal app.
-const fx={alt:{value:0},wave:{value:1},ring:{value:new THREE.Vector4(-1,-1,-1,-1)},bio:{value:0},rain:{value:0},hue:{value:0},wide:{value:1},hot:{value:1},notes:{value:null},song:{value:0},music:{value:0},haze:{value:1},flow:1,sea:1,trail:{value:1},yaw:0,lean:0,go:1};
+const fx={alt:{value:0},wave:{value:1},ring:{value:new THREE.Vector4(-1,-1,-1,-1)},bio:{value:0},rain:{value:0},hue:{value:0},wide:{value:1},hot:{value:1},notes:{value:null},song:{value:0},music:{value:0},haze:{value:1},flow:1,sea:1,swell:{value:new THREE.Vector4(.012,0,.97,.243)},ride:1,swellAmp:null,swellPhase:null,trail:{value:1},yaw:0,lean:0,go:1};
 
 /* ---------- renderer ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'});
@@ -151,15 +151,15 @@ function point(g,from,dir,len){
 const mirrorRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType}),depthRT=new THREE.WebGLRenderTarget(4,4);
 depthRT.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);
 const empty2=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);empty2.needsUpdate=true;
-const wU={...U,uAlt:fx.alt,uWave:fx.wave,uRing:fx.ring,uBio:fx.bio,uMirror:{value:mirrorRT.texture},uRes:{value:new THREE.Vector2()},uWake:{value:empty2},uBoxA:{value:new V3()},uBoxB:{value:new V3(1,1,1)},uLight:{value:new THREE.Color()},uAft:{value:new THREE.Vector2(1,0)},uScroll:{value:new THREE.Vector2()},uSpd:{value:0},uBend:{value:0},uTrail:{value:0}};
+const wU={...U,uAlt:fx.alt,uWave:fx.wave,uRing:fx.ring,uBio:fx.bio,uMirror:{value:mirrorRT.texture},uRes:{value:new THREE.Vector2()},uWake:{value:empty2},uBoxA:{value:new V3()},uBoxB:{value:new V3(1,1,1)},uLight:{value:new THREE.Color()},uAft:{value:new THREE.Vector2(1,0)},uScroll:{value:new THREE.Vector2()},uSpd:{value:0},uBend:{value:0},uTrail:{value:0},uSwell:fx.swell};
 const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).rotateX(-Math.PI/2),a=g.attributes.position;
  for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i),r=Math.max(Math.abs(x),Math.abs(z)),s=5*r+380*r**7;a.setXYZ(i,x*s/(r||1),0,z*s/(r||1))}return g})(),
  new THREE.ShaderMaterial({uniforms:wU,
- vertexShader:`uniform float uTime,uAlt,uWave;uniform vec2 uScroll;varying vec3 vW;varying float vH;
+ vertexShader:`uniform float uTime,uAlt,uWave;uniform vec2 uScroll;uniform vec4 uSwell;varying vec3 vW;varying float vH;
  void main(){vec3 p=position;float f=1./(1.+dot(p.xz,p.xz)*.02),h=0.;
  for(int i=0;i<6;i++){float k=1.7*pow(1.55,float(i)),a=.45*sin(float(i)*2.4);vec2 d=vec2(cos(a),sin(a));h+=sin(dot(p.xz+uScroll,d)*k-uTime*sqrt(k)*.95+float(i)*1.9)*.0105/pow(1.45,float(i));}
- h*=uWave;p.y+=h*f-uAlt;vH=h;vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
- fragmentShader:skyGLSL+`uniform sampler2D uMirror,uWake;uniform vec2 uRes;uniform vec3 uDeep,uBoxA,uBoxB,uLight;uniform float uWave,uBio,uAlt,uSpd,uBend,uTrail;uniform vec2 uAft,uScroll;uniform vec4 uRing;varying vec3 vW;varying float vH;
+ h=(h+uSwell.x*cos(dot(p.xz,uSwell.zw)*3.24-uSwell.y))*uWave;p.y+=h*f-uAlt;vH=h;vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+ fragmentShader:skyGLSL+`uniform sampler2D uMirror,uWake;uniform vec2 uRes;uniform vec3 uDeep,uBoxA,uBoxB,uLight;uniform float uWave,uBio,uAlt,uSpd,uBend,uTrail;uniform vec4 uSwell;uniform vec2 uAft,uScroll;uniform vec4 uRing;varying vec3 vW;varying float vH;
  // Drawn wake, in the boat's frame: u is distance aft of the bow, v across. x height, y foam.
  vec3 wakeAt(vec2 p){
   vec2 a=uAft,b=vec2(-a.y,a.x);float u=dot(p,a)+.47,v=dot(p,b);v-=uBend*u*u;
@@ -180,6 +180,7 @@ const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).ro
   float far=1./(1.+dist*dist*.0035);
   vec2 g=slope(vW.xz+uScroll,dist*dist*.0011/max(abs(cameraPosition.y),.12)*.12+dist*.0008)*mix(.5,1.,far);
   g*=(.75+.5*vn((vW.xz+uScroll)*.6-vec2(uTime*.12,0.)))*mix(.12,1.,uWave);
+  g-=uSwell.zw*uSwell.x*3.24*sin(dot(vW.xz,uSwell.zw)*3.24-uSwell.y)*uWave*far;
   float wf=0.;
   if(uTrail>.001&&uAlt<1.){vec2 a=uAft;float u=dot(vW.xz,a)+.47,av=abs(dot(vW.xz,vec2(-a.y,a.x)));
    if(u>-.1&&u<16.&&av<u*.6+.4){float ep=.01;vec3 w0=wakeAt(vW.xz);g*=1.-.55*w0.z*uTrail;
@@ -437,7 +438,12 @@ addEventListener('resize',size);size();
 const clear=new THREE.Color(0),mirrorM=new THREE.Matrix4();
 function only(list,fn){const all=scene.children.filter(o=>!o.isLight),was=all.map(o=>o.visible);all.forEach(o=>o.visible=list.includes(o));fn();all.forEach((o,i)=>o.visible=was[i])}
 let shade=-1,prev=performance.now(),slow=0,frames=0,fps=45,cnt=0,fpsT=prev;
-const ax=new V3(),from=new V3(),bob=new THREE.Euler(),wk={spd:0};
+const ax=new V3(),from=new V3(),bob=new THREE.Euler(),wk={spd:0},ride={y:0,p:0,r:0},rv=new V3();
+// The water's vertex waves, in JS, so the boat can ride them.
+const seaDirs=[...Array(6)].map((_,i)=>{const a=.45*Math.sin(i*2.4);return [Math.cos(a),Math.sin(a),1.7*1.55**i,.0105/1.45**i,i*1.9]});
+function seaHeight(x,z,T){const S=wU.uScroll.value,px=x+S.x,pz=z+S.y,w=fx.swell.value;let h=0;
+ for(const [dx,dz,k,a,o] of seaDirs)h+=Math.sin((px*dx+pz*dz)*k-T*Math.sqrt(k)*.95+o)*a;
+ return (h+w.x*Math.cos((x*w.z+z*w.w)*3.24-w.y))*fx.wave.value}
 // Never queue frames faster than the GPU finishes them: that is what makes a
 // fast display stutter. Draw at up to 60 a second, with at most two in flight.
 const GATE=true,gl=renderer.getContext(),flying=[];
@@ -452,7 +458,17 @@ function frame(now){
   const A=new THREE.Spherical().setFromVector3(flight.a.clone().sub(orbit.target)),B=new THREE.Spherical().setFromVector3(flight.b.clone().sub(orbit.target));let dth=B.theta-A.theta;dth-=2*Math.PI*Math.round(dth/(2*Math.PI));
   cam.position.setFromSpherical(new THREE.Spherical(lerp(A.radius,B.radius,e),lerp(A.phi,B.phi,e),A.theta+dth*e)).add(orbit.target);if(flight.t===1)flight=null}
  if(!demo?.on)orbit.update();
- const T=U.uTime.value;if(!calm){const la=run?boatAxes(run.c).aft:[1,0,0];boat.rotation.copy(bob.set(.009*fx.sea*Math.sin(T*1.1)+fx.lean*la[0],0,.007*fx.sea*Math.sin(T*.83+1)+fx.lean*la[2]));boat.position.y=.004*fx.sea*Math.sin(T*1.35)}
+ const T=U.uTime.value,la=run?boatAxes(run.c).aft:[1,0,0];
+ // the swell: one long wave whose period the videos lock to the bar; free running here
+ if(fx.swellAmp===null){fx.swell.value.x=.012;fx.swell.value.y=(fx.swell.value.y+dt*2.75)%(2*Math.PI)}else{fx.swell.value.x=fx.swellAmp;fx.swell.value.y=fx.swellPhase}
+ if(calm){boat.position.y=0;boat.rotation.set(0,0,0)}
+ else if(fx.ride){
+  // the boat rides the same waves the water draws: heave, pitch and roll from the surface under bow, stern and both sides
+  const H=(x,z)=>seaHeight(x,z,T),ax=la[0],az=la[2],bx=az,bz=-ax,bow=H(-.45*ax,-.45*az),st=H(.45*ax,.45*az),pt=H(.17*bx,.17*bz),sb=H(-.17*bx,-.17*bz);
+  const k=1-Math.exp(-dt/.22),fade=Math.exp(-fx.alt.value*8);
+  ride.y+=((bow+st+pt+sb)/4*fade-ride.y)*k;ride.p+=(Math.atan2(bow-st,.9)*.85*fade-ride.p)*k;ride.r+=(Math.atan2(pt-sb,.34)*.4*fade-ride.r)*k;
+  boat.position.y=ride.y;rv.set(bx*ride.p+ax*(ride.r+fx.lean),0,bz*ride.p+az*(ride.r+fx.lean));const ang=rv.length();boat.quaternion.setFromAxisAngle(ang>1e-6?rv.divideScalar(ang):rv.set(1,0,0),ang);
+ }else{boat.rotation.copy(bob.set(.009*fx.sea*Math.sin(T*1.1)+fx.lean*la[0],0,.007*fx.sea*Math.sin(T*.83+1)+fx.lean*la[2]));boat.position.y=.004*fx.sea*Math.sin(T*1.35)}
  demo?.step(dt);
  const r=run;
  // the drawn wake: speed follows the sails' drive, and the sea streams past from bow to stern
