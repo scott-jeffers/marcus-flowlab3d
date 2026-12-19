@@ -68,7 +68,7 @@ export function makeDemo(x){
  // Fetched ahead into memory, so it starts at once and scrubs on any server.
  setTimeout(()=>fetch('listless.mp3').then(r=>r.ok?r.blob():Promise.reject()).then(b=>{if(!me.on)audio.src=URL.createObjectURL(b)}).catch(()=>{}),2500);
  const me={on:false,wind:1,clock:null,start,stop,step,audio};
- let saved=null,now=0,last=0,idle=0,lastGust=-1;
+ let warm=0,saved=null,now=0,last=0,idle=0,lastGust=-1;
 
  /* ---------- deep space ---------- */
  const sU={uNeb:{value:null},uTime:U.uTime,uSun:U.uSun,uGlow:U.uGlow,uSpin:{value:new THREE.Matrix3()},uIn:{value:0},uPulse:{value:0},uA:{value:C('#0e6f7c')},uB:{value:C('#c93a5b')},uC:{value:C('#ff9a4d')}};
@@ -147,7 +147,7 @@ export function makeDemo(x){
   document.body.classList.add('demo');orbit.enabled=false;orbit.autoRotate=false;
   Object.assign(ui,{forces:false,wind:true,wake:false,pressure:false,playing:true});
   if(ui.heading!==-78||ui.main!==null||ui.heel!==10){Object.assign(ui,{heading:-78,main:null,heel:10});x.sync(true,0)}
-  x.size();audio.currentTime=0;x.say('Loading the music');
+  x.sharpen();x.size();warm=3;audio.currentTime=0;x.say('Loading the music');
   audio.play().then(()=>x.say('')).catch(e=>{if(me.on&&e.name!=='AbortError'){stop();x.say('The music could not play');setTimeout(()=>x.say(''),2500)}});wake();
  }
  function stop(){
@@ -224,6 +224,9 @@ export function makeDemo(x){
   const w=b>=55.5&&b<56?smooth((b-55.5)*2):b>=56&&b<71?cv([56,1,57,.32,62.8,.22,63,.9,64,.18,69,.3,70.9,1]):0;
   warp.visible=w>0;warpU.uAm.value=w*(.7+.5*pulse);warpU.uLen.value=.15+w*w*16;warpU.uGo.value=b<56?(b-55.5)*.6:.3+(t-bar(56))*.22+(b>=69?(t-bar(69))**2*.06:0);
   bloom.strength=(space?.3:mix(.32,.5,clamp((b-38)/3)))*(1+.55*pulse*soft);
+
+  // Draw every planet once behind the opening black, so nothing compiles mid-song.
+  if(warm>0){warm--;for(const m of all){m.visible=true;m.traverse(c=>c.frustumCulled=warm===0)}warp.frustumCulled=false}
 
   /* camera */
   let i=shots.length-1;while(i&&b<shots[i][0])i--;

@@ -272,7 +272,7 @@ async function loop(r){
    r.batch=r.engine instanceof Thread?Math.round(hold(r.batch*hold(60/(b-a),.6,1.5),2,40)):Math.round(hold(r.batch*(fps>52?1.08:fps<42?.85:1),5,40));
    measure(r);if(b-last>90){derive(r);last=b}
    if(b-t0>700){r.rate=1000*ticks/(b-t0);t0=b;ticks=0}
-   await wait0(Math.max(0,5-(b-a)));
+   await wait0(demo?.on?50:Math.max(0,5-(b-a))); // the video needs the GPU more than the solver does
   }
  }catch(e){if(r===run){console.error(e);run=null;say('The flow solver stopped. Restarting');setTimeout(start,700)}}
 }
@@ -434,7 +434,7 @@ function frame(now){
  if(GATE){const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);if(f)flying.push(f);gl.flush()}
  frames++;if(now-fpsT>1500){fps=1000*frames/(now-fpsT);frames=0;fpsT=now;if(!window.HOLD&&fps<(demo?.on?50:42)&&dpr>.7&&!document.hidden){if(++slow>1){dpr=Math.max(.7,dpr*.85);size();slow=0}}else slow=0}
 }
-demo=makeDemo({THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,getFade:()=>rU.uDim});
+demo=makeDemo({THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,sharpen:()=>{dpr=Math.max(dpr,Math.min(devicePixelRatio||1,1));slow=0},getFade:()=>rU.uDim});
 $('play').onclick=()=>{flight=null;demo.start()};
 window.claude?.hot?.snapshot(()=>({heading:ui.heading,main:ui.main,heel:ui.heel,sun:ui.sun}));
 const boot=d=>{Object.assign(ui,d);setSun(ui.sun);sync(true,0);say('Meshing the boat');cam.position.copy(dest('Chase'));requestAnimationFrame(frame)};
