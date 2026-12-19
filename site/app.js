@@ -14,19 +14,19 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lerp=(a,b,t)=>a+(b-a)*t,hold=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 /* ---------- state ---------- */
-const ui={heading:-78,main:null,heel:10,sun:.7,wind:true,pressure:false,wake:true,forces:true,playing:true};
+const ui={heading:-78,main:null,heel:10,sun:.7,wind:true,pressure:false,wake:true,forces:true,playing:true,wakeAmt:1};
 // Marcus's beat / reach / run trims, interpolated between.
 const trimFor=h=>{const a=Math.abs(h),P=[[0,8,5],[40,18,12],[90,48,35],[170,82,68],[180,86,72]];
  let i=1;while(a>P[i][0])i++;const t=(a-P[i-1][0])/(P[i][0]-P[i-1][0]);return [lerp(P[i-1][1],P[i][1],t),lerp(P[i-1][2],P[i][2],t)]};
-function config(){
- const [m,j]=trimFor(ui.heading),main=ui.main??m;
+function config(o={}){
+ const u={...ui,...o},[m,j]=trimFor(u.heading),main=u.main??m;
  return {...defaults('wake'),shape:'sailboat',waterOn:true,ax:5.5,ay:2.75,az:2.25,L:17,cx:.36,cy:.24,cz:.5,re:100,ma:.045,
   profile:'uniform',ywall:'slip',zwall:'slip',collision:'MRT',model:'off',curve:true,
-  heading:ui.heading,mainTrim:main,jibTrim:hold(j+(main-m)*.8,3,80),heel:-Math.sign(ui.heading||1)*ui.heel};
+  heading:u.heading,mainTrim:main,jibTrim:hold(j+(main-m)*.8,3,80),heel:-Math.sign(u.heading||1)*u.heel};
 }
 
 // Dials the music video turns. Everything sits at rest in the normal app.
-const fx={alt:{value:0},wave:{value:1},ring:{value:new THREE.Vector4(-1,-1,-1,-1)},bio:{value:0},rain:{value:0},hue:{value:0},wide:{value:1},hot:{value:1},notes:{value:null},song:{value:0},music:{value:0},haze:{value:1},flow:1,sea:1};
+const fx={alt:{value:0},wave:{value:1},ring:{value:new THREE.Vector4(-1,-1,-1,-1)},bio:{value:0},rain:{value:0},hue:{value:0},wide:{value:1},hot:{value:1},notes:{value:null},song:{value:0},music:{value:0},haze:{value:1},flow:1,sea:1,trail:{value:1},yaw:0,lean:0,go:1};
 
 /* ---------- renderer ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'});
@@ -151,23 +151,39 @@ function point(g,from,dir,len){
 const mirrorRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType}),depthRT=new THREE.WebGLRenderTarget(4,4);
 depthRT.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);
 const empty2=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);empty2.needsUpdate=true;
-const wU={...U,uAlt:fx.alt,uWave:fx.wave,uRing:fx.ring,uBio:fx.bio,uMirror:{value:mirrorRT.texture},uRes:{value:new THREE.Vector2()},uWake:{value:empty2},uBoxA:{value:new V3()},uBoxB:{value:new V3(1,1,1)},uLight:{value:new THREE.Color()}};
+const wU={...U,uAlt:fx.alt,uWave:fx.wave,uRing:fx.ring,uBio:fx.bio,uMirror:{value:mirrorRT.texture},uRes:{value:new THREE.Vector2()},uWake:{value:empty2},uBoxA:{value:new V3()},uBoxB:{value:new V3(1,1,1)},uLight:{value:new THREE.Color()},uAft:{value:new THREE.Vector2(1,0)},uScroll:{value:new THREE.Vector2()},uSpd:{value:0},uBend:{value:0},uTrail:{value:0}};
 const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).rotateX(-Math.PI/2),a=g.attributes.position;
  for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i),r=Math.max(Math.abs(x),Math.abs(z)),s=5*r+380*r**7;a.setXYZ(i,x*s/(r||1),0,z*s/(r||1))}return g})(),
  new THREE.ShaderMaterial({uniforms:wU,
- vertexShader:`uniform float uTime,uAlt,uWave;varying vec3 vW;varying float vH;
+ vertexShader:`uniform float uTime,uAlt,uWave;uniform vec2 uScroll;varying vec3 vW;varying float vH;
  void main(){vec3 p=position;float f=1./(1.+dot(p.xz,p.xz)*.02),h=0.;
- for(int i=0;i<6;i++){float k=1.7*pow(1.55,float(i)),a=.45*sin(float(i)*2.4);vec2 d=vec2(cos(a),sin(a));h+=sin(dot(p.xz,d)*k-uTime*sqrt(k)*.95+float(i)*1.9)*.0105/pow(1.45,float(i));}
+ for(int i=0;i<6;i++){float k=1.7*pow(1.55,float(i)),a=.45*sin(float(i)*2.4);vec2 d=vec2(cos(a),sin(a));h+=sin(dot(p.xz+uScroll,d)*k-uTime*sqrt(k)*.95+float(i)*1.9)*.0105/pow(1.45,float(i));}
  h*=uWave;p.y+=h*f-uAlt;vH=h;vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
- fragmentShader:skyGLSL+`uniform sampler2D uMirror,uWake;uniform vec2 uRes;uniform vec3 uDeep,uBoxA,uBoxB,uLight;uniform float uWave,uBio,uAlt;uniform vec4 uRing;varying vec3 vW;varying float vH;
+ fragmentShader:skyGLSL+`uniform sampler2D uMirror,uWake;uniform vec2 uRes;uniform vec3 uDeep,uBoxA,uBoxB,uLight;uniform float uWave,uBio,uAlt,uSpd,uBend,uTrail;uniform vec2 uAft,uScroll;uniform vec4 uRing;varying vec3 vW;varying float vH;
+ // Drawn wake, in the boat's frame: u is distance aft of the bow, v across. x height, y foam.
+ vec3 wakeAt(vec2 p){
+  vec2 a=uAft,b=vec2(-a.y,a.x);float u=dot(p,a)+.47,v=dot(p,b);v-=uBend*u*u;
+  float av=abs(v),s=uSpd,fade=exp(-max(u,0.)/(1.4+5.*s)),k=40./(.5+s);
+  float e=av-u*.354,w=.03+.075*u,arm=exp(-e*e/(w*w))*smoothstep(-.02,.2,u)*fade;
+  float div=sin(k*(.5*u+.87*av)),inside=exp(-av*av/(.003+u*u*.1))*smoothstep(.5,1.3,u)*fade;
+  float hb=u<.47?.165*sqrt(clamp(u/.47,0.,1.)):mix(.165,.135,clamp((u-.47)/.53,0.,1.));
+  float bow=exp(-pow((av-hb-.012)/.026,2.))*step(0.,u)*smoothstep(1.05,.9,u)*mix(1.,.45,clamp(u*1.4,0.,1.));
+  float tw=.08+.07*sqrt(max(u-.9,0.)),slick=exp(-v*v/(tw*tw*2.2))*smoothstep(.8,1.05,u)*exp(-max(u-1.,0.)/(1.5+4.*s)),trail=slick*exp(-max(u-1.,0.)/(.7+2.2*s));
+  float h=(arm*div*.9+inside*sin(k*.8*u)*.4)*(.004+.012*s)+bow*.004*s;
+  return vec3(h,(trail*1.1+arm*(.2+.8*smoothstep(.2,1.,div))*exp(-u/2.2)*.9+bow*1.1)*(.25+.75*s),slick*min(s*1.5,1.));
+ }
  vec2 slope(vec2 p,float px){vec2 g=vec2(0.),wp=vec2(vn(p*1.1),vn(p*2.3+9.))*2.2+vec2(vn(p*5.+3.),vn(p*9.))*.9;float a=.052,k=3.1,t=uTime;
   for(int i=0;i<11;i++){float r=1.35*sin(float(i)*2.4+.6)+.25;vec2 d=vec2(cos(r),sin(r));float fa=exp(-k*px*.9);if(fa<.03)break;float w=dot(p+wp*.5/k,d)*k-t*sqrt(k)*.9+float(i)*3.7+wp.x*1.3;g+=d*cos(w)*a*fa;k*=1.47;a*=.9;}
   return g;}
  void main(){
   vec3 v=cameraPosition-vW;float dist=length(v);v/=dist;
   float far=1./(1.+dist*dist*.0035);
-  vec2 g=slope(vW.xz,dist*dist*.0011/max(abs(cameraPosition.y),.12)*.12+dist*.0008)*mix(.5,1.,far);
-  g*=(.75+.5*vn(vW.xz*.6-vec2(uTime*.12,0.)))*mix(.12,1.,uWave);
+  vec2 g=slope(vW.xz+uScroll,dist*dist*.0011/max(abs(cameraPosition.y),.12)*.12+dist*.0008)*mix(.5,1.,far);
+  g*=(.75+.5*vn((vW.xz+uScroll)*.6-vec2(uTime*.12,0.)))*mix(.12,1.,uWave);
+  float wf=0.;
+  if(uTrail>.001&&uAlt<1.){vec2 a=uAft;float u=dot(vW.xz,a)+.47,av=abs(dot(vW.xz,vec2(-a.y,a.x)));
+   if(u>-.1&&u<16.&&av<u*.6+.4){float ep=.01;vec3 w0=wakeAt(vW.xz);g*=1.-.55*w0.z*uTrail;
+    g+=vec2(wakeAt(vW.xz+vec2(ep,0.)).x-w0.x,wakeAt(vW.xz+vec2(0.,ep)).x-w0.x)/ep*uTrail*exp(-uAlt*3.);wf=w0.y*uTrail*exp(-uAlt*3.);}}
   vec3 n=normalize(vec3(-g.x,1.,-g.y));
   float nv=max(dot(n,v),.02),fr=.02+.98*pow(clamp(1.-nv,0.,1.),5.);fr*=mix(.72,1.,far);
   vec3 r=reflect(-v,n);r.y=abs(r.y);
@@ -190,6 +206,9 @@ const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).ro
    col=mix(col,(uHorizon*.75+uLight*.35)*mix(1.,.3,uNight),clamp(foam*1.5,0.,.85)*edge*exp(-uAlt*3.));
    col+=vec3(.05,.95,.85)*foam*edge*uBio*2.2*exp(-uAlt*3.);
   }
+  if(wf>.01){vec2 fq=(vW.xz+uScroll)*18.;float tx=fbm(fq+2.5*vn(fq*.35)+vec2(0.,uTime*.4)),f=clamp(wf,0.,1.4);
+   float foam=smoothstep(.66-.3*f,.86-.2*f,tx)*min(f*1.3,1.)+f*.08;
+   col=mix(col,(uHorizon*.7+uLight*.45+.06)*mix(1.,.3,uNight),clamp(foam,0.,.9));col+=vec3(.05,.95,.85)*foam*uBio*1.6;}
   if(uBio>.001){float R=length(vW.xz),tx=.35+.9*fbm(vW.xz*5.-uTime*.3);vec4 q4=(vec4(R)-uRing*vec4(2.6))/(.03+uRing*.05);vec4 on=step(vec4(0.),uRing)*exp(-q4*q4)*exp(-uRing*1.05);
    col+=mix(vec3(.04,.9,.85),vec3(1.,.28,.2),smoothstep(2.,6.,R))*dot(on,vec4(1.))*tx*uBio*1.5;}
   col=mix(col,sky(normalize(vec3(-v.x,.0,-v.z)),false),smoothstep(60.,330.,dist));
@@ -248,15 +267,19 @@ volume.frustumCulled=false;volume.renderOrder=4;scene.add(volume);
 let run=null,serial=0,loads={d:0,s:0,n:0},volTex=null,wakeTex=null;
 const wait0=ms=>new Promise(r=>setTimeout(r,ms));
 function say(t){$('msg').textContent=t;$('msg').classList.toggle('off',!t)}
-async function start(){
- const id=++serial,c=config();run?.engine.destroy();run=null;
+// Build a solver for a config. A staged one warms up in the background, then swap() puts it on screen.
+async function build(c,id){
  const p=params(c),g=geometry(c,p),s=initialize(c,p,g,Float32Array);let engine;
+ const stale=()=>id!==(c.staged?stageId:serial);
  try{engine=await Compute.create(c,p,g,s)}catch{}
- if(id!==serial){engine?.destroy();return}
+ if(stale()){engine?.destroy();return null}
  if(!engine)try{engine=new Fragment(c,p,g,s)}catch{}
  if(!engine){engine=new Thread(c,p,g,initialize(c,p,g,Float64Array));await engine.ready}
- if(id!==serial){engine.destroy();return}
- const B=g.objects[0].base,L=p.L,r={c,p,g,engine,B,step:0,batch:24,gust:0,rate:0,t:0};
+ if(stale()){engine.destroy();return null}
+ return {c,p,g,engine,B:g.objects[0].base,step:0,batch:24,gust:0,rate:0,t:0};
+}
+function show(r){
+ const {p,B}=r,L=p.L;run=r;
  wU.uBoxA.value.set(-B[0]/L,-p.water.level/L+(p.water.level-B[1])/L,-B[2]/L);
  wU.uBoxB.value.set((p.W-B[0])/L,(p.H-B[1])/L,(p.D-B[2])/L);wU.uBoxA.value.y=-B[1]/L;
  volume.scale.subVectors(wU.uBoxB.value,wU.uBoxA.value);volume.position.addVectors(wU.uBoxA.value,wU.uBoxB.value).multiplyScalar(.5);
@@ -264,19 +287,37 @@ async function start(){
   volTex?.dispose();volTex=new THREE.Data3DTexture(new Uint8Array(4*p.N),p.W,p.H,p.D);volTex.minFilter=volTex.magFilter=THREE.LinearFilter;vU.uVol.value=volTex;
   wakeTex=new THREE.DataTexture(new Uint8Array(4*p.W*p.D),p.W,p.D);wakeTex.minFilter=wakeTex.magFilter=THREE.LinearFilter;wU.uWake.value=wakeTex;
  }
- loads={d:0,s:0,n:0};run=r;say('');derive(r);loop(r);
+ loads={d:0,s:0,n:0};say('');derive(r);
+}
+async function start(){
+ const id=++serial,c=config();run?.engine.destroy();run=null;
+ const r=await build(c,id);if(!r)return;show(r);loop(r);
+}
+// Demo 3: solve another heading off screen, ready for the next cut.
+let staged=null,stageId=0;
+async function stage(o){
+ const key=JSON.stringify(o);if(staged?.key===key)return;staged?.r?.engine.destroy();
+ const id=++stageId,c={...config(o),staged:true},slot={key,o,r:null};staged=slot;
+ const r=await build(c,id);if(!r||staged!==slot){r?.engine.destroy();return}slot.r=r;loop(r);
+}
+function unstage(){staged?.r?.engine.destroy();staged=null;stageId++}
+function swap(){
+ const s=staged;if(!s)return false;staged=null;stageId++;Object.assign(ui,s.o);
+ if(!s.r){s.r=null;clearTimeout(pending);drawBoat(config());start();return true}
+ ++serial;run?.engine.destroy();drawBoat(s.r.c);show(s.r);seed.fill(null);
+ const m=s.r.meas;if(m)loads={...m};return true;
 }
 async function loop(r){
  let last=0,ticks=0,t0=performance.now();
  try{
-  while(r===run){
+  while(r===run||staged?.r===r){
    if(!ui.playing||document.hidden){await wait0(80);t0=performance.now();ticks=0;continue}
    const a=performance.now();let f=still;
    if(r.gust>0){const n=r.batch,{W,H,D,L,U}=r.p;f=[r.B[0]-L*.95,r.B[1]+L*.6,r.B[2],(.5*L)**2,.9*U/(L/U*.6),0,0,0];r.gust-=n}
-   await r.engine.step(r.batch,f);if(r!==run)return;
+   await r.engine.step(r.batch,f);if(r!==run&&staged?.r!==r)return;
    r.step+=r.batch;ticks+=r.batch;const b=performance.now();
    r.batch=r.engine instanceof Thread?Math.round(hold(r.batch*hold(60/(b-a),.6,1.5),2,40)):Math.round(hold(r.batch*(fps>52?1.08:fps<42?.85:1),5,40));
-   measure(r);if(b-last>90){derive(r);last=b}
+   measure(r);if(r===run&&b-last>90){derive(r);last=b}
    if(b-t0>700){r.rate=1000*ticks/(b-t0);t0=b;ticks=0}
    await wait0(demo?.on?50:Math.max(0,5-(b-a))); // the video needs the GPU more than the solver does
   }
@@ -285,7 +326,7 @@ async function loop(r){
 function measure(r){
  const [cd,,cz]=sumCoeffs(r.p,r.g,r.engine.f);if(!Number.isFinite(cd)){throw Error('unstable')}
  const q=boatLoads(r,cd,cz);r.t=r.step*r.p.dt;
- const k=1-Math.exp(-r.batch*r.p.dt/.12);loads.d+=(q.cDriveAir-loads.d)*k;loads.s+=(Math.abs(q.cPortAir)-loads.s)*k;loads.sign=Math.sign(q.cPortAir);loads.n++;
+ const k=1-Math.exp(-r.batch*r.p.dt/.12);if(r!==run){const m=r.meas||={d:0,s:0,n:0};m.d+=(q.cDriveAir-m.d)*k;m.s+=(Math.abs(q.cPortAir)-m.s)*k;m.sign=Math.sign(q.cPortAir);return}loads.d+=(q.cDriveAir-loads.d)*k;loads.s+=(Math.abs(q.cPortAir)-loads.s)*k;loads.sign=Math.sign(q.cPortAir);loads.n++;
 }
 // vorticity, speed and pressure packed for the GPU; sail pressure; surface wake
 function derive(r){
@@ -349,7 +390,7 @@ let pending=0;
 function sync(restart=true,delay=160){
  const [m]=trimFor(ui.heading),main=ui.main??m;
  for(const [r,o,v,t] of [['rMain','oMain',main,Math.round(main)+'°'+(ui.main===null?' auto':'')],['rHeel','oHeel',ui.heel,Math.round(ui.heel)+'°']]){$(r).value=v;$(o).textContent=t}
- $('rSun').value=ui.sun*100;for(const r of ['rMain','rHeel','rSun']){const e=$(r);e.style.setProperty('--p',100*(e.value-e.min)/(e.max-e.min)+'%')}
+ $('rSun').value=ui.sun*100;$('rWake').value=ui.wakeAmt*50;$('oWake').textContent=['Off','Gentle','Gentle','Medium','Splashy','Splashy'][Math.ceil(ui.wakeAmt*2.5)];for(const r of ['rMain','rHeel','rSun','rWake']){const e=$(r);e.style.setProperty('--p',100*(e.value-e.min)/(e.max-e.min)+'%')}
  drawDial();if(restart){drawBoat(config());clearTimeout(pending);pending=setTimeout(start,delay)}
 }
 let dragging=false;
@@ -358,6 +399,7 @@ svg.onpointerdown=e=>{stopTour();dragging=true;svg.setPointerCapture(e.pointerId
 svg.onkeydown=e=>{const d={ArrowLeft:-5,ArrowDown:-5,ArrowRight:5,ArrowUp:5}[e.key];if(!d)return;e.preventDefault();stopTour();let h=ui.heading+d;if(Math.abs(h)<12)h=d>0?12:-12;if(h>178)h=-178;if(h<-178)h=178;ui.heading=h;ui.main=null;sync(true,350)};
 $('rMain').oninput=e=>{stopTour();ui.main=+e.target.value;sync(true,350)};$('rHeel').oninput=e=>{stopTour();ui.heel=+e.target.value;sync(true,350)};
 $('rSun').oninput=e=>{ui.sun=e.target.value/100;setSun(ui.sun);sync(false)};
+$('rWake').oninput=e=>{ui.wakeAmt=e.target.value/50;sync(false)};
 $('gust').onclick=()=>{if(run)run.gust=Math.round(.6*run.p.L/run.p.U)};
 $('tack').onclick=()=>{stopTour();ui.heading=-ui.heading;sync()};
 const pause=()=>{ui.playing=!ui.playing;$('pause').textContent=ui.playing?'Pause':'Resume'};$('pause').onclick=pause;
@@ -369,13 +411,13 @@ function stopTour(){if(tour){tour=null;$('polar').textContent='Sail the polar'}}
 $('polar').onclick=()=>{if(tour)return stopTour();const s=Math.sign(ui.heading)||1;tour=[30,40,50,60,75,90,105,120,135,150,170].map(a=>a*s);$('polar').textContent='Stop';ui.heading=tour[0];ui.main=null;sync(true,0)};
 
 const looks=[['wind','Wind'],['pressure','Sail pressure'],['wake','Wake'],['forces','Forces']];
-$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button><button id="play2">Demo 2</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
+$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button><button id="play2">Demo 2</button><button id="play3" style="display:none">Demo 3</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
 for(const [k] of looks)$('k-'+k).onclick=e=>{ui[k]=!ui[k];e.currentTarget.setAttribute('aria-pressed',ui[k]);if(run)derive(run)};
 $('info').onclick=()=>$('about').showModal();
 let flight=null;
-const cams={Chase:[2.75,.42,2.15],Beam:[-1.75,.42,2.75],Masthead:[.25,4.6,.35],Waterline:[-2.3,.11,2.0]};
+const cams={Chase:[2.75,.42,2.15],Beam:[-1.75,.42,2.75],Astern:null,Masthead:[.25,4.6,.35],Waterline:[-2.3,.11,2.0]};
 $('cams').innerHTML=Object.keys(cams).map(k=>`<button id="c-${k}">${k}</button>`).join('');
-const dest=k=>{const v=new V3(...cams[k]);const s=innerWidth<innerHeight?1.55:1.2;return v.sub(orbit.target).multiplyScalar(s).add(orbit.target)};
+const dest=k=>{const a=boatAxes(config()).aft,v=cams[k]?new V3(...cams[k]):new V3(a[0]*3.1+a[2]*.5,.95,a[2]*3.1-a[0]*.5).add(orbit.target);const s=innerWidth<innerHeight?1.55:1.2;return v.sub(orbit.target).multiplyScalar(s).add(orbit.target)};
 for(const k in cams)$('c-'+k).onclick=()=>{orbit.autoRotate=false;flight={a:cam.position.clone(),b:dest(k),t:0};if(calm)flight.t=.99};
 
 /* ---------- frame ---------- */
@@ -395,7 +437,7 @@ addEventListener('resize',size);size();
 const clear=new THREE.Color(0),mirrorM=new THREE.Matrix4();
 function only(list,fn){const all=scene.children.filter(o=>!o.isLight),was=all.map(o=>o.visible);all.forEach(o=>o.visible=list.includes(o));fn();all.forEach((o,i)=>o.visible=was[i])}
 let shade=-1,prev=performance.now(),slow=0,frames=0,fps=45,cnt=0,fpsT=prev;
-const ax=new V3(),from=new V3(),bob=new THREE.Euler();
+const ax=new V3(),from=new V3(),bob=new THREE.Euler(),wk={spd:0};
 // Never queue frames faster than the GPU finishes them: that is what makes a
 // fast display stutter. Draw at up to 60 a second, with at most two in flight.
 const GATE=true,gl=renderer.getContext(),flying=[];
@@ -410,9 +452,15 @@ function frame(now){
   const A=new THREE.Spherical().setFromVector3(flight.a.clone().sub(orbit.target)),B=new THREE.Spherical().setFromVector3(flight.b.clone().sub(orbit.target));let dth=B.theta-A.theta;dth-=2*Math.PI*Math.round(dth/(2*Math.PI));
   cam.position.setFromSpherical(new THREE.Spherical(lerp(A.radius,B.radius,e),lerp(A.phi,B.phi,e),A.theta+dth*e)).add(orbit.target);if(flight.t===1)flight=null}
  if(!demo?.on)orbit.update();
- const T=U.uTime.value;if(!calm){boat.rotation.copy(bob.set(.009*fx.sea*Math.sin(T*1.1),0,.007*fx.sea*Math.sin(T*.83+1)));boat.position.y=.004*fx.sea*Math.sin(T*1.35)}
+ const T=U.uTime.value;if(!calm){const la=run?boatAxes(run.c).aft:[1,0,0];boat.rotation.copy(bob.set(.009*fx.sea*Math.sin(T*1.1)+fx.lean*la[0],0,.007*fx.sea*Math.sin(T*.83+1)+fx.lean*la[2]));boat.position.y=.004*fx.sea*Math.sin(T*1.35)}
  demo?.step(dt);
  const r=run;
+ // the drawn wake: speed follows the sails' drive, and the sea streams past from bow to stern
+ if(r){const a=boatAxes(r.c).aft,go=demo?.on?fx.go:1;wU.uAft.value.set(a[0],a[2]);
+  const tgt=window.HOLDSPD??hold(loads.d/1.1,0,1.25)*go;wk.spd+=(tgt-wk.spd)*(1-Math.exp(-dt/(tgt>wk.spd?2.2:3.5)));
+  const v=(.08+.62*wk.spd)*(ui.playing?1:0);wU.uScroll.value.x=(wU.uScroll.value.x-a[0]*v*dt)%4096;wU.uScroll.value.y=(wU.uScroll.value.y-a[2]*v*dt)%4096}
+ wU.uSpd.value=wk.spd;wU.uBend.value=fx.bend||0;
+ wU.uTrail.value=lerp(wU.uTrail.value,(demo?.on?fx.trail.value:ui.wake?1:0)*ui.wakeAmt*(r?1:0),.06);
  ribbons.visible=ui.wind&&!!r;volume.visible=ui.wake&&!!r&&!!volTex;
  if(r){if(ui.playing&&ui.wind)advect(r,dt);
   const h=boatAxes(r.c).aft;from.set(h[0]*-.02,.62,h[2]*-.02);const q=boatAxes(r.c).up;from.x+=q[0]*.55;from.z+=q[2]*.55;
@@ -443,11 +491,11 @@ function frame(now){
 // Both videos share one copy of the song, fetched ahead so it starts at once and scrubs on any server.
 const audio=new Audio('fear-of-loneliness.mp3');audio.preload='none';
 setTimeout(()=>fetch('fear-of-loneliness.mp3').then(r=>r.ok?r.blob():Promise.reject()).then(b=>{if(!demo?.on)audio.src=URL.createObjectURL(b)}).catch(()=>{}),2500);
-const kit={THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,sharpen:()=>{dpr=Math.max(dpr,Math.min(devicePixelRatio||1,1));slow=0},getFade:()=>rU.uDim};
-const films={play:makeDemo({...kit,audio,button:'play'}),play2:makeDemo2({...kit,audio,button:'play2'})};
+const kit={THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,sharpen:()=>{dpr=Math.max(dpr,Math.min(devicePixelRatio||1,1));slow=0},getFade:()=>rU.uDim,stage,swap,unstage};
+const films={play:makeDemo({...kit,audio,button:'play'}),play2:makeDemo2({...kit,audio,button:'play2'}),play3:makeDemo2({...kit,audio,button:'play3',v3:true})};
 demo=films.play;
 for(const k in films)$(k).onclick=()=>{if(demo.on)return;flight=null;demo=films[k];demo.start()};
-window.claude?.hot?.snapshot(()=>({heading:ui.heading,main:ui.main,heel:ui.heel,sun:ui.sun}));
+window.claude?.hot?.snapshot(()=>({heading:ui.heading,main:ui.main,heel:ui.heel,sun:ui.sun,wakeAmt:ui.wakeAmt}));
 const boot=d=>{Object.assign(ui,d);setSun(ui.sun);sync(true,0);say('Meshing the boat');cam.position.copy(dest('Chase'));requestAnimationFrame(frame)};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot({});
-window.__lab={films,get demo(){return demo},scene,composer,ui,cam,orbit,setSun,sync,dest,get run(){return run},get loads(){return loads},polar,get fps(){return fps}};
+window.__lab={films,wU,wk,fx,get demo(){return demo},scene,composer,ui,cam,orbit,setSun,sync,dest,get run(){return run},get loads(){return loads},polar,get fps(){return fps}};
