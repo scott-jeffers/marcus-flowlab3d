@@ -60,7 +60,7 @@ const shots=[
 
 const noise=`float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float f3(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n3(p);p=p*2.03+11.3;a*=.5;}return s;}`;
+float f3(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+11.3;a*=.5;}return s;}`;
 
 export function makeDemo(x){
  const {THREE,scene,cam,orbit,renderer,ui,fx,U,water,dome,bloom,sunLight,hemi}=x,V=THREE.Vector3,C=h=>new THREE.Color(h);
@@ -71,16 +71,23 @@ export function makeDemo(x){
  let saved=null,now=0,last=0,idle=0,lastGust=-1;
 
  /* ---------- deep space ---------- */
- const sU={uTime:U.uTime,uSun:U.uSun,uGlow:U.uGlow,uSpin:{value:new THREE.Matrix3()},uIn:{value:0},uPulse:{value:0},uA:{value:C('#0e6f7c')},uB:{value:C('#c93a5b')},uC:{value:C('#ff9a4d')}};
+ const sU={uNeb:{value:null},uTime:U.uTime,uSun:U.uSun,uGlow:U.uGlow,uSpin:{value:new THREE.Matrix3()},uIn:{value:0},uPulse:{value:0},uA:{value:C('#0e6f7c')},uB:{value:C('#c93a5b')},uC:{value:C('#ff9a4d')}};
+ // The nebula is costly noise, so it is painted once onto a cube and then only looked up.
+ const neb=new THREE.WebGLCubeRenderTarget(768,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});let painted=false;
+ const paint=()=>{if(painted)return;painted=true;
+  const room=new THREE.Scene(),box=new THREE.Mesh(new THREE.SphereGeometry(5,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{uA:sU.uA,uB:sU.uB,uC:sU.uC},
+   vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:noise+`uniform vec3 uA,uB,uC;varying vec3 vD;void main(){vec3 d=normalize(vD);float q=f3(d*2.1),n=f3(d*2.6+q*1.9+4.),m=f3(d*5.+n*2.2);
+    float band=exp(-pow(abs(d.y*1.7+(q-.5)*1.1+d.x*.35),2.)*3.);
+    vec3 col=mix(uA,uB,smoothstep(.42,.62,n))*pow(n,2.6)*1.5*(.2+band)+uC*pow(m,4.)*2.*band;
+    gl_FragColor=vec4(col*(1.-.65*smoothstep(.5,.72,f3(d*4.+9.))*band),1.);}`}));
+  room.add(box);const tm=renderer.toneMapping;renderer.toneMapping=THREE.NoToneMapping;new THREE.CubeCamera(.1,20,neb).update(renderer,room);renderer.toneMapping=tm;box.geometry.dispose();box.material.dispose()};
  const deep=new THREE.Mesh(new THREE.SphereGeometry(395,48,24),new THREE.ShaderMaterial({uniforms:sU,side:THREE.BackSide,depthWrite:false,transparent:true,
   vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:noise+`uniform float uTime,uIn,uPulse;uniform vec3 uSun,uGlow,uA,uB,uC;uniform mat3 uSpin;varying vec3 vD;
+  fragmentShader:noise+`uniform samplerCube uNeb;uniform float uTime,uIn,uPulse;uniform vec3 uSun,uGlow;uniform mat3 uSpin;varying vec3 vD;
   float stars(vec3 d,float s,float cut){vec3 p=d*s,i=floor(p),f=fract(p)-.5;float h=h3(i);vec3 o=(vec3(h3(i+3.1),h3(i+7.7),h3(i+1.9))-.5)*.5;return step(cut,h)*smoothstep(.17,.0,length(f-o))*(.4+3.*pow(h3(i+5.),6.))*(.8+.2*sin(uTime*3.+h*700.));}
   void main(){vec3 w=normalize(vD),d=uSpin*w;
-   float q=f3(d*2.1+vec3(uTime*.006)),n=f3(d*2.6+q*1.9+4.),m=f3(d*5.+n*2.2);
-   float band=exp(-pow(d.y*1.7+(q-.5)*1.1+d.x*.35,2.)*3.);
-   vec3 col=vec3(.003,.006,.014)+mix(uA,uB,smoothstep(.42,.62,n))*pow(n,2.6)*1.5*(.2+band)*(.8+.6*uPulse);
-   col+=uC*pow(m,4.)*2.2*band*(.7+.9*uPulse);col*=1.-.65*smoothstep(.5,.72,f3(d*4.+9.))*band;
+   vec3 col=vec3(.003,.006,.014)+textureCube(uNeb,vec3(-d.x,d.yz)).rgb*(.78+.75*uPulse);
    col+=vec3(.85,.93,1.)*(stars(d,70.,.965)+stars(d,130.,.97)*.7+stars(d,38.,.985)*1.6);
    float c=max(dot(w,uSun),0.);col+=uGlow*(pow(c,60.)*.08+pow(c,700.)*.6+smoothstep(.9997,.99985,c)*9.);
    gl_FragColor=vec4(col,uIn);}`}));
@@ -96,7 +103,7 @@ export function makeDemo(x){
    vec3 c=mix(mix(s,g,land),vec3(.85),ice);float l=dot(n,uSun),day=smoothstep(-.12,.35,l);
    vec3 r=reflect(-v,n);c=c*day*.85+(1.-land)*pow(max(dot(r,uSun),0.),40.)*vec3(1.,.75,.45)*.7;
    c+=vec3(1.,.62,.25)*land*(1.-day)*step(.69,n3(p*90.))*smoothstep(.45,.65,n3(p*14.))*1.1;
-   float cl=smoothstep(.52,.8,f3(p*vec3(4.,7.,4.)+f3(p*6.+uTime*.004)*1.4));c=mix(c,vec3(.62,.66,.7)*(.02+day),cl*.8);
+   float cl=smoothstep(.47,.78,f3(p*vec3(4.,7.,4.)+f3(p*6.+uTime*.004)*1.4)+.55*(f3(p*vec3(24.,34.,24.)+f3(p*40.))-.5));c=mix(c,vec3(.62,.66,.7)*(.02+day),cl*.8);
    float rim=pow(1.-max(dot(n,v),0.),3.);c+=vec3(.2,.55,1.)*rim*(.06+.75*smoothstep(-.35,.4,l));
    c+=vec3(1.,.4,.12)*rim*exp(-l*l*30.)*.9;gl_FragColor=vec4(c,1.);}`}));
  const air=new THREE.Mesh(ball,new THREE.ShaderMaterial({uniforms:{uSun:U.uSun},transparent:true,depthWrite:false,side:THREE.BackSide,blending:THREE.AdditiveBlending,vertexShader:vs,
@@ -135,7 +142,7 @@ export function makeDemo(x){
 
  /* ---------- controls ---------- */
  function start(){
-  if(me.on)return;x.stopTour();
+  if(me.on)return;x.stopTour();paint();sU.uNeb.value=neb.texture;
   saved={ui:{...ui},pos:cam.position.clone(),auto:orbit.autoRotate,bloom:bloom.strength};me.on=true;now=last=0;lastGust=-1;
   document.body.classList.add('demo');orbit.enabled=false;orbit.autoRotate=false;
   Object.assign(ui,{forces:false,wind:true,wake:false,pressure:false,playing:true});
