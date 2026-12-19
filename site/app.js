@@ -5,6 +5,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {makeDemo} from './demo.js';
+import {makeDemo as makeDemo2} from './demo2.js';
 
 // engine.js (a classic script) supplies defaults, params, geometry, makeDinghy,
 // initialize, Compute, Fragment, Thread, boatLoads, boatAxes, sumCoeffs, insideSolid.
@@ -25,7 +26,7 @@ function config(){
 }
 
 // Dials the music video turns. Everything sits at rest in the normal app.
-const fx={alt:{value:0},wave:{value:1},ring:{value:new THREE.Vector4(-1,-1,-1,-1)},bio:{value:0},rain:{value:0},hue:{value:0},wide:{value:1},hot:{value:1},flow:1,sea:1};
+const fx={alt:{value:0},wave:{value:1},ring:{value:new THREE.Vector4(-1,-1,-1,-1)},bio:{value:0},rain:{value:0},hue:{value:0},wide:{value:1},hot:{value:1},notes:{value:null},song:{value:0},music:{value:0},haze:{value:1},flow:1,sea:1};
 
 /* ---------- renderer ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'});
@@ -199,29 +200,34 @@ water.frustumCulled=false;scene.add(water);
 const small=Math.min(innerWidth,innerHeight)<600,NR=small?1100:2400,NT=64;
 const ribData=new Float32Array(NR*NT*4),ribTex=new THREE.DataTexture(ribData,NT,NR,THREE.RGBAFormat,THREE.FloatType);
 const fadeAttr=new THREE.InstancedBufferAttribute(new Float32Array(NR),1).setUsage(THREE.DynamicDrawUsage);
-const rU={uTex:{value:ribTex},uHead:{value:0},uPx:{value:new THREE.Vector2()},uNight:U.uNight,uWarm:U.uGlow,uDim:{value:1},uRain:fx.rain,uHue:fx.hue,uWide:fx.wide,uHot:fx.hot};
+const rU={uTex:{value:ribTex},uHead:{value:0},uPx:{value:new THREE.Vector2()},uNight:U.uNight,uWarm:U.uGlow,uDim:{value:1},uRain:fx.rain,uHue:fx.hue,uWide:fx.wide,uHot:fx.hot,uNotes:fx.notes,uSong:fx.song,uMusic:fx.music};
 const ribbons=new THREE.Mesh((()=>{const g=new THREE.InstancedBufferGeometry();g.instanceCount=NR;const a=[],ix=[];
  for(let i=0;i<NT;i++){a.push(i,-1,0,i,1,0);if(i<NT-1)ix.push(2*i,2*i+1,2*i+2,2*i+1,2*i+3,2*i+2)}
  g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.setAttribute('aFade',fadeAttr);g.setIndex(ix);return g})(),
  new THREE.ShaderMaterial({uniforms:rU,transparent:true,depthWrite:false,side:THREE.DoubleSide,
- vertexShader:`precision highp sampler2D;uniform sampler2D uTex;uniform int uHead;uniform vec2 uPx;uniform float uWide;attribute float aFade;varying float vS,vA,vE,vT;
+ vertexShader:`precision highp sampler2D;uniform sampler2D uTex;uniform int uHead;uniform vec2 uPx;uniform float uWide,uSong,uMusic,uNight;uniform sampler2D uNotes;attribute float aFade;varying float vS,vA,vE,vT,vN,vP;
  vec4 at(int k){return texelFetch(uTex,ivec2((uHead-clamp(k,0,${NT-1})+${NT})%${NT},gl_InstanceID),0);}
  void main(){int k=int(position.x);vec4 a=at(k),b=at(k-1),c=at(k+1);
   vec4 P=projectionMatrix*viewMatrix*vec4(a.xyz,1.),A=projectionMatrix*viewMatrix*vec4(b.xyz,1.),B=projectionMatrix*viewMatrix*vec4(c.xyz,1.);
   vec2 d=(A.xy/A.w-B.xy/B.w)*uPx;float l=length(d);d=l>1e-4?d/l:vec2(1.,0.);
-  float t=1.-position.x/${NT-1}.,w=max(.0046*t*uWide*uPx.y*projectionMatrix[1][1]/P.w,1.1);
+  // Song mode: height is pitch, distance past the sail is time gone by.
+  vP=clamp(a.y/1.6,0.,1.);vN=0.;if(uMusic>0.){float lag=max(0.,a.x+.15)/.8;
+   vN=uMusic*pow(texture(uNotes,vec2(uSong-lag*20./3776.,(vP*23.+.5)/24.)).r,1.3)*exp(-lag*.2)*smoothstep(-.5,.0,a.x)*(.2+.8*exp(-a.z*a.z*1.1));}
+  float t=1.-position.x/${NT-1}.,w=max(.0046*t*uWide*(1.+1.9*vN)*uPx.y*projectionMatrix[1][1]/P.w,1.1);
   P.xy+=vec2(-d.y,d.x)*position.y*w/uPx*P.w;gl_Position=P;
   vS=a.w;vE=position.y;vT=position.x/64.+float(gl_InstanceID%7)*.035;float dev=abs(a.w-1.);
-  vA=t*t*aFade*(.06+.94*smoothstep(.05,.4,dev))*smoothstep(.25,.7,P.w);}`,
- fragmentShader:`uniform float uNight,uDim,uRain,uHue,uHot;varying float vS,vA,vE,vT;
+  vA=t*mix(t,1.,vN*.6)*aFade*mix((.06+.94*smoothstep(.05,.4,dev))*mix(1.,mix(.75,.34,uNight),uMusic),1.,vN)*smoothstep(.25,.7,P.w);}`,
+ fragmentShader:`uniform float uNight,uDim,uRain,uHue,uHot;varying float vS,vA,vE,vT,vN,vP;
  void main(){vec3 slow=vec3(.05,.34,.62),mid=vec3(1.,.97,.9),fast=vec3(1.,.36,.12);
   vec3 c=vS<1.?mix(slow,mid,smoothstep(.35,.95,vS)):mix(mid,fast,smoothstep(1.04,1.32,vS));
   c=mix(c,.55+.5*cos(6.2832*(uHue+vT*.7+vS*.35+vec3(0.,.33,.62))),uRain)*uHot;
+  vec3 pitch=vP<.5?mix(vec3(1.,.13,.10),vec3(1.,.50,.07),vP*2.):mix(vec3(1.,.50,.07),vec3(.10,.62,1.),vP*2.-1.);
+  c=mix(c,pitch*mix(1.05,1.25,uNight),smoothstep(.02,.26,vN));
   float e=max(0.,1.-vE*vE);gl_FragColor=vec4(c*mix(1.15,1.7,uNight),vA*e*uDim*.95);}`}));
 ribbons.frustumCulled=false;ribbons.renderOrder=5;scene.add(ribbons);
 
 /* ---------- wake volume ---------- */
-const vU={uVol:{value:null},uA:wU.uBoxA,uB:wU.uBoxB,uDepth:{value:depthRT.depthTexture},uRes:wU.uRes,uInvP:{value:new THREE.Matrix4()},uCamW:{value:new THREE.Matrix4()},uAmt:{value:1},uNight:U.uNight,uWarm:U.uGlow};
+const vU={uVol:{value:null},uA:wU.uBoxA,uB:wU.uBoxB,uDepth:{value:depthRT.depthTexture},uRes:wU.uRes,uInvP:{value:new THREE.Matrix4()},uCamW:{value:new THREE.Matrix4()},uAmt:fx.haze,uNight:U.uNight,uWarm:U.uGlow};
 const volume=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.ShaderMaterial({uniforms:vU,transparent:true,depthWrite:false,depthTest:false,side:THREE.BackSide,
  vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
  fragmentShader:`precision highp sampler3D;uniform sampler3D uVol;uniform sampler2D uDepth;uniform vec3 uA,uB,uWarm;uniform vec2 uRes;uniform mat4 uInvP,uCamW;uniform float uAmt,uNight;varying vec3 vW;
@@ -363,7 +369,7 @@ function stopTour(){if(tour){tour=null;$('polar').textContent='Sail the polar'}}
 $('polar').onclick=()=>{if(tour)return stopTour();const s=Math.sign(ui.heading)||1;tour=[30,40,50,60,75,90,105,120,135,150,170].map(a=>a*s);$('polar').textContent='Stop';ui.heading=tour[0];ui.main=null;sync(true,0)};
 
 const looks=[['wind','Wind'],['pressure','Sail pressure'],['wake','Wake'],['forces','Forces']];
-$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
+$('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M0 0L12 7L0 14Z" fill="currentColor"/></svg> Play the demo</button><button id="play2">Demo 2</button>'+looks.map(([k,n])=>`<button id="k-${k}" aria-pressed="${ui[k]}">${n}</button>`).join('')+'<button id="info">About</button>';
 for(const [k] of looks)$('k-'+k).onclick=e=>{ui[k]=!ui[k];e.currentTarget.setAttribute('aria-pressed',ui[k]);if(run)derive(run)};
 $('info').onclick=()=>$('about').showModal();
 let flight=null;
@@ -434,9 +440,14 @@ function frame(now){
  if(GATE){const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);if(f)flying.push(f);gl.flush()}
  frames++;if(now-fpsT>1500){fps=1000*frames/(now-fpsT);frames=0;fpsT=now;if(!window.HOLD&&fps<(demo?.on?50:42)&&dpr>.7&&!document.hidden){if(++slow>1){dpr=Math.max(.7,dpr*.85);size();slow=0}}else slow=0}
 }
-demo=makeDemo({THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,sharpen:()=>{dpr=Math.max(dpr,Math.min(devicePixelRatio||1,1));slow=0},getFade:()=>rU.uDim});
-$('play').onclick=()=>{flight=null;demo.start()};
+// Both videos share one copy of the song, fetched ahead so it starts at once and scrubs on any server.
+const audio=new Audio('fear-of-loneliness.mp3');audio.preload='none';
+setTimeout(()=>fetch('fear-of-loneliness.mp3').then(r=>r.ok?r.blob():Promise.reject()).then(b=>{if(!demo?.on)audio.src=URL.createObjectURL(b)}).catch(()=>{}),2500);
+const kit={THREE,scene,cam,orbit,renderer,ui,fx,U,wU,water,dome,bloom,sunLight,hemi,setSun,sync,size,say,stopTour,getRun:()=>run,sharpen:()=>{dpr=Math.max(dpr,Math.min(devicePixelRatio||1,1));slow=0},getFade:()=>rU.uDim};
+const films={play:makeDemo({...kit,audio,button:'play'}),play2:makeDemo2({...kit,audio,button:'play2'})};
+demo=films.play;
+for(const k in films)$(k).onclick=()=>{if(demo.on)return;flight=null;demo=films[k];demo.start()};
 window.claude?.hot?.snapshot(()=>({heading:ui.heading,main:ui.main,heel:ui.heel,sun:ui.sun}));
 const boot=d=>{Object.assign(ui,d);setSun(ui.sun);sync(true,0);say('Meshing the boat');cam.position.copy(dest('Chase'));requestAnimationFrame(frame)};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot({});
-window.__lab={demo,scene,composer,ui,cam,orbit,setSun,sync,dest,get run(){return run},get loads(){return loads},polar,get fps(){return fps}};
+window.__lab={films,get demo(){return demo},scene,composer,ui,cam,orbit,setSun,sync,dest,get run(){return run},get loads(){return loads},polar,get fps(){return fps}};
