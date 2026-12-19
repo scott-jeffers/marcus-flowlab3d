@@ -84,6 +84,11 @@ dialog::backdrop{background:#02121899}dialog h2{margin:0 0 8px;font-size:24px;fo
 <p><b>Scenery:</b> the waves, sky, boat rocking and the ocean beyond the tunnel box. The solver's waterline is flat.</p>
 <p><b>Limits:</b> air Reynolds number is 100 on a coarse grid, far below a real dinghy. Read the forces as trends, not design loads.</p>
 <form method="dialog"><button>Close</button></form></dialog>
+<script>
+{const g=document.createElement('canvas').getContext('webgl2');
+if(!g){document.getElementById('msg').textContent='This needs 3D graphics (WebGL2), which this browser has turned off or lacks. Try a current Chrome, Edge, Firefox or Safari with hardware acceleration on.';document.getElementById('stat').textContent='3D graphics unavailable'}
+else g.getExtension('WEBGL_lose_context')?.loseContext()}
+</script>
 <script src="engine.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>
