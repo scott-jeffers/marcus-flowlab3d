@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowLab 3D · Mk II Navy 44</title>
+<meta name="claude:search" content="A cinematic 3D sailing wind tunnel. A Mk II Navy 44 sits on an ocean while a live lattice-Boltzmann flow solver pushes glowing wind ribbons around its sails. Turn the boat on a heading dial, trim the sheets, heel it, fire a gust, move the sun, and see sail pressure, wake and force arrows. Also a CFD toy, sailing simulator, wind tunnel.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#06222b;--pane:#06222bd9;--line:#ffffff24;--text:#f6f2e8;--soft:#b9cdd0;--flag:#ff6b3d;--lee:#5fd6d0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c3340;color:var(--text);font:15px/1.45 Archivo,system-ui,sans-serif}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#gl:active{cursor:grabbing}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0 14px;border-radius:8px}
+button:hover{background:#ffffff1c}button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--flag);outline-offset:2px}
+button[aria-pressed=true]{background:var(--text);color:var(--ink);font-weight:650}
+.pane{background:var(--pane);border-radius:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{position:fixed;inset:16px 20px auto;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}
+header>*{pointer-events:auto}
+h1{margin:0;font-size:32px;line-height:1;font-stretch:118%;font-weight:750;letter-spacing:-.02em;text-shadow:0 1px 14px #0006}
+header p{margin:6px 0 0;text-shadow:0 1px 8px #000a;font-size:14px;max-width:44ch}
+#looks{display:flex;padding:4px;gap:2px;flex:none}
+#deck{position:fixed;inset:auto 20px 18px;display:grid;grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr);align-items:end;gap:18px;pointer-events:none}
+#deck>*{pointer-events:auto}
+#loads{justify-self:start;padding:14px 18px;width:min(100%,290px)}
+#loads div{display:grid;grid-template-columns:1fr auto;align-items:baseline}
+#loads b{font-size:30px;line-height:1.1;font-weight:700;font-stretch:88%;font-variant-numeric:tabular-nums}
+#loads i{display:block;grid-column:1/-1;height:4px;border-radius:4px;background:#ffffff1f;margin:3px 0 10px;overflow:hidden}
+#loads i::after{content:"";display:block;height:100%;width:var(--w,0%);background:var(--c);transition:width .25s}
+#loads p{margin:2px 0 0;font-size:13px;color:var(--soft)}
+#helm{text-align:center;position:relative}
+#dial{width:200px;height:200px;user-select:none;-webkit-user-select:none;display:block;cursor:grab;touch-action:none;border-radius:50%}
+#dial text{font:600 13px Archivo,sans-serif;fill:var(--text);text-anchor:middle}
+#trim{justify-self:end;padding:12px 18px 10px;width:min(100%,320px)}
+label{display:grid;grid-template-columns:1fr auto;font-size:14px;margin-top:4px}
+output{font-variant-numeric:tabular-nums;font-weight:650}
+input[type=range]{grid-column:1/-1;appearance:none;width:100%;height:30px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--flag) var(--p,50%),#ffffff30 var(--p,50%))}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:#ffffff30}
+input[type=range]::-moz-range-progress{height:4px;background:var(--flag)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:var(--text);margin-top:-7px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--text)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 4px}.acts button{background:#ffffff1a;padding:0 8px;white-space:nowrap}.acts button:hover{background:#ffffff33}
+#trim #gust{background:var(--flag);color:#2a0b00;font-weight:700}#trim #gust:hover{background:#ff8259}
+#cams{position:fixed;right:20px;top:76px;display:flex;flex-direction:column;align-items:flex-end}
+#cams button{text-shadow:0 1px 8px #000a;min-height:38px}#cams button:hover{background:#06222b99}
+#msg{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);padding:14px 20px;transition:opacity .4s;pointer-events:none;max-width:80vw;text-align:center}
+#msg.off{opacity:0}
+dialog{border:0;border-radius:16px;background:var(--ink);color:var(--text);max-width:560px;width:calc(100% - 32px);padding:24px 26px}
+dialog::backdrop{background:#02121899}dialog h2{margin:0 0 8px;font-size:24px;font-stretch:112%}dialog p{margin:0 0 12px}dialog button{background:var(--text);color:var(--ink);font-weight:650}
+#more{display:none}
+#looks #play{background:var(--flag);color:#2a0b00;font-weight:700;white-space:nowrap}#looks #play:hover{background:#ff8259}
+#veil,#card,#show{position:fixed;inset:0;pointer-events:none}
+#veil{opacity:0;background:#000}
+#card{display:grid;place-content:center;text-align:center;opacity:0;padding:20px;text-shadow:0 2px 40px #000a}
+#card strong{font-size:clamp(48px,11vw,168px);line-height:.95;font-stretch:125%;font-weight:800;letter-spacing:-.04em}
+#card.quiet{place-content:end start;text-align:left;padding:0 6vw 11vh}
+#card.quiet strong{font-size:clamp(34px,5.4vw,84px);font-weight:600;font-stretch:112%;letter-spacing:-.025em}
+#card span{font-size:clamp(16px,1.6vw,22px);margin-top:14px}
+#show{inset:auto 0 0;display:none;align-items:center;gap:12px;padding:30px 22px 16px;background:linear-gradient(#0000,#000a);transition:opacity .5s}
+#show input{flex:1;height:44px}
+body.demo #show{display:flex;pointer-events:auto}body.demo header,body.demo #cams,body.demo #deck{visibility:hidden}
+body.demo.idle #show{opacity:0}body.demo.idle{cursor:none}body.demo.idle #gl{cursor:none}
+@media(max-width:860px){
+ header{inset:12px 12px auto;flex-wrap:wrap}#looks{flex-wrap:wrap;flex:1 1 100%}#looks #play{flex:1 1 55%}#looks #play2,#looks #play3,#looks #play4,#looks #play5{flex:1 1 20%;background:#ffffff1c}h1{font-size:24px}header p{display:none}
+ #looks button{padding:0 10px;font-size:14px}#cams{top:160px;right:6px}#cams button{font-size:14px}
+ #deck{inset:auto 10px 10px;grid-template-columns:minmax(0,1fr) 168px;gap:8px}
+ #dial{width:168px;height:168px}#loads{padding:10px 12px;width:100%}#loads b{font-size:22px}
+ #trim{grid-column:1/-1;width:100%;display:none}#trim.show{display:block}#more{display:block;width:100%;background:#ffffff1c;margin-top:8px}
+ #loads p{display:none}
+}
+.boat{display:inline-block;margin-top:2px;font-size:13px;letter-spacing:.07em;color:#ffd27b;text-decoration:none;font-weight:700}.boat:hover{text-decoration:underline}
+#setup{max-width:640px;max-height:92dvh;overflow:auto;padding:20px 22px;background:#082935;color:#f7f5e9;border:1px solid #ffffff30}
+#setup small{color:#72d8cc;font-size:11px;letter-spacing:.14em;font-weight:700}
+#setup h2{margin:3px 0;font-size:26px}
+.setupHead,.strip,.mode{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.options,.metrics{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+#setup label{font-size:14px;min-width:0}
+#setup select{font:600 15px Archivo,sans-serif;color:#fff;background:#173e49;border:1px solid #ffffff45;border-radius:8px;padding:9px 5px;margin-top:5px;grid-column:1/-1;width:100%}
+#setup .strip,#caption,#setup details,#setup .warn{font-size:13px;line-height:1.45;color:#c3dae0;margin:8px 0}
+#setup .mode{justify-content:flex-start;margin:12px 0 6px}
+#setup .mode button{min-height:33px;padding:3px 12px;font-size:14px}
+#setup .mode button[aria-pressed=false]{background:#ffffff12;color:#cde4e7}
+#done,#sailsBtn{background:#ffce78;color:#102b32;font-weight:700}
+#sailsBtn{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:0 12px;margin:4px 0 6px}
+#sailsBtn span{font-weight:500;font-size:13px}
+#outline{position:static;width:100%;height:auto;display:block;border-radius:9px;background:#103945}
+.metrics{grid-template-columns:1fr 1fr 1.25fr;font-size:13px;gap:6px;color:#c6dce0}
+.metrics div{padding:10px;background:#113c48;border-radius:8px}
+.metrics b{display:block;color:#79e3d8;font-size:18px;margin-top:4px;font-variant-numeric:tabular-nums}
+#setup summary{cursor:pointer;color:#ffda9b;margin-bottom:6px}
+#trim{max-height:calc(100dvh - 100px);overflow:auto}
+@media(max-width:860px){#trim.show{position:fixed;bottom:8px;right:8px;width:min(340px,96vw);max-height:70dvh;background:#082935}#trim.show::before{content:"Trim and sun";font-weight:700}#trim.show #hideTrim{display:block;float:right;min-height:28px}#loads{min-width:0}#sailsBtn span{display:none}#sailsBtn{justify-content:center;padding:4px}#loads #more{margin-top:3px}}
+@media(min-width:861px){#hideTrim{display:none}}
+@media(max-width:540px){#setup{padding:14px;width:96vw}#setup .options{gap:8px}#setup label,#setup select,#setup .mode button{font-size:12px}#setup .mode button{padding:3px 9px}.metrics div{padding:7px;font-size:11px}.metrics b{font-size:14px}#setup h2{font-size:21px}#deck{grid-template-columns:1fr 140px}#dial{width:140px;height:140px}#loads{padding:7px}#loads button{font-size:12px;min-height:32px}}
+#setup{scrollbar-width:thin;scrollbar-color:#5a8189 #082935}
+#setup .setupHead{position:sticky;top:-21px;background:#082935;isolation:isolate;padding:6px 0;z-index:2}
+@media(max-width:540px){#setup .setupHead{top:-15px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="gl" aria-label="Mk II Navy 44 in live simulated wind. Drag to orbit, scroll to zoom."></canvas>
+<header><div><h1>FlowLab 3D</h1><strong style="font-size:13px;letter-spacing:.07em;color:#ffd27b">MK II NAVY 44</strong> <a class="boat" href="./" style="color:#b9cdd0;margin-left:8px">LASER &rarr;</a><p id="stat">Starting the wind</p></div>
+<div id="looks" class="pane" role="group" aria-label="What to show"></div></header>
+<div id="cams" role="group" aria-label="Camera"></div>
+<div id="deck">
+ <section id="loads" class="pane" aria-label="Sail forces">
+  <div><span>Drive</span><b id="fDrive">0.00</b><i id="bDrive" style="--c:var(--flag)"></i></div>
+  <div><span>Side force</span><b id="fSide">0.00</b><i id="bSide" style="--c:var(--lee)"></i></div>
+  <p id="note">Air force coefficients, straight from the solver</p>
+  <button id="sailsBtn">Sails &amp; stability <span id="sailSummary"></span></button><button id="more" aria-expanded="false">Trim and sun</button>
+ </section>
+ <section id="helm"><svg id="dial" viewBox="-118 -118 236 236" tabindex="0" role="slider" aria-label="Heading to the wind" aria-valuemin="-180" aria-valuemax="180"></svg></section>
+ <section id="trim" class="pane" aria-label="Trim"><button id="hideTrim">Close</button>
+  <label>Mainsheet <output id="oMain"></output><input id="rMain" type="range" min="4" max="88"></label>
+  <label>Heel <output id="oHeel"></output><input id="rHeel" type="range" min="0" max="30"></label>
+  <label>Time of day <output id="oSun"></output><input id="rSun" type="range" min="0" max="100"></label>
+  <label>Wake <output id="oWake"></output><input id="rWake" type="range" min="0" max="100"></label>
+  <div class="acts"><button id="gust">Gust</button><button id="tack">Tack</button><button id="polar">Sail the polar</button><button id="pause">Pause</button></div>
+ </section>
+</div>
+<div id="veil"></div><div id="card" aria-live="polite"><strong></strong><span></span></div>
+<div id="show"><button id="dPause">Pause</button><input id="dSeek" type="range" min="0" max="188" step=".1" value="0" aria-label="Position in the video"><button id="dFull">Full screen</button><button id="dExit">Exit</button></div>
+<div id="msg" class="pane" role="status">Loading the boat</div>
+<dialog id="setup" aria-labelledby="setupTitle">
+<div class="setupHead"><div><small>NAVY 44 MK II &nbsp; / &nbsp; BIB REV. 6</small><h2 id="setupTitle">Sails &amp; stability</h2></div><button id="done">Done</button></div>
+<div class="options">
+<label>Headsail<select id="selJib"><option value="150">#1 Genoa · 150%</option><option value="100" selected>#3 Jib · 100%</option><option value="85">#4 Jib · 85%</option></select></label>
+<label>Mainsail<select id="selReef"><option value="0">Full · 498 ft²</option><option value="1">Reef 1 · 350 ft²</option><option value="2">Reef 2 · 270 ft²</option></select></label>
+</div>
+<div class="strip"><span id="area"></span><span>10,472 lb ballast</span></div>
+<div class="mode"><button id="sideView" aria-pressed="true">Hull profile</button><button id="deckView" aria-pressed="false">Deck</button><button id="rigView" aria-pressed="false">Sail plan</button></div>
+<canvas id="outline" width="1280" height="470" aria-label="Upright vessel inspection"></canvas>
+<div id="caption"></div>
+<div class="options">
+<label>Heel <output id="heelVal"></output><input type="range" id="incline" min="0" max="30"></label>
+<label>Added load <output id="loadVal"></output><input type="range" id="payload" min="0" max="5599" step="1"></label>
+</div>
+<div class="metrics"><div>Displacement<b id="weight"></b></div><div>Righting arm<b id="gz"></b></div><div>Righting moment<b id="moment"></b></div></div>
+<p class="warn">Estimated static stability at the selected heel. For exploration only. Do not use for navigation, loading or sail decisions.</p>
+<details><summary>Model and assumptions</summary>
+<p>The hull sections are fitted to 29,156 lb lightship displacement in seawater at 64 lb/ft³. At each heel, the model balances buoyancy against weight and adjusts immersion. The righting moment equals total weight times the horizontal separation of buoyancy and gravity.</p>
+<p>Assumed centers of gravity relative to the upright lightship waterline are 5.65 ft below for ballast, 3.1 ft above for remaining lightship weight and 2.7 ft above for added load, all on centerline. The 10,472 lb ballast is included in lightship weight. Heel is set manually.</p>
+<p>Fixed trim, immersed appendages and calm water are assumed. Tank free surfaces, flooding, crew movement and dynamic stability are omitted. The BIB supplies no verified righting curve here. The flow simulation uses the estimated immersion independently of its visual waves.</p></details>
+</dialog>
+<dialog id="about"><h2>Mk II Navy 44</h2>
+<p>David Pedrick’s sail training craft · 44.30 ft overall · 36.75 ft waterline · 12.725 ft beam · 7.638 ft draft · 63.09 ft mast above water.</p>
+<p><b>Sail plan</b> · Full main 50.50 × 18.08 ft (P × E), foretriangle base 18.43 ft. Choose a 150% genoa, 100% jib or 85% jib and set the main to full, first reef or second reef under Sails &amp; stability.</p>
+<p><b>Sources</b> · USNA Navy 44 Mk II Boat Information Book, revision 6 (2022), Table 1-1, Figures 1-2 and 1-5 to 1-7, sections 1-2, 1-4, 1-6 and 1-7. Hull form also informed by J. Silverberg, Trident Report 315 (2003), Figures 4 and 28. Section offsets, appendage profiles, reef dimensions and hardware locations are reconstructed estimates. The polar records simulated drive coefficients.</p>
+<p><b>Flow model</b> · The solver uses the hull, cabin, keel, rudder, mast, boom and sails. Small details including rigging, the propeller and deck hardware are visual only. Stability estimates adjust immersion for heel and payload.</p>
+<p><b>Solved live:</b> the air and water flow, sail pressure, wake and forces come from Marcus Quigley's D3Q19 lattice-Boltzmann engine, running in this tab.</p>
+<p><b>Scenery:</b> the waves, sky, boat rocking, the ocean beyond the tunnel box and the boat's wake on the water. The wake is drawn, not solved, but it grows and fades with the drive force the solver measures. The solver's waterline is flat.</p>
+<p><b>The demo:</b> a music video. The wind around the boat stays simulated, but space, planets and flying boats are pure fun.</p>
+<p><b>Limits:</b> air Reynolds number is 100 on a coarse grid, far below a full-size Navy 44. Read the forces as trends, not design loads.</p>
+<p><b>Credits:</b> engine by Marcus Quigley (<a href="https://efcg.com" target="_blank" rel="noopener" style="color:inherit">EFCG</a>, Environmental Financial Consulting Group), 3D visuals and music by Scott Jeffers. Code MIT licensed; music © Scott Jeffers, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a>.</p>
+<form method="dialog"><button>Close</button></form></dialog>
+<script>
+{const g=document.createElement('canvas').getContext('webgl2');
+if(!g){document.getElementById('msg').textContent='This needs 3D graphics (WebGL2), which this browser has turned off or lacks. Try a current Chrome, Edge, Firefox or Safari with hardware acceleration on.';document.getElementById('stat').textContent='3D graphics unavailable'}
+else g.getExtension('WEBGL_lose_context')?.loseContext()}
+</script>
+<script src="engine-mk2.js"></script>
+<script type="module" src="app.js"></script>
+</body></html>

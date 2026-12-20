@@ -15,15 +15,17 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lerp=(a,b,t)=>a+(b-a)*t,hold=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 /* ---------- state ---------- */
-const ui={heading:-78,main:null,heel:10,sun:.7,wind:true,pressure:false,wake:true,forces:true,playing:true,wakeAmt:1};
+const MK2=typeof stability==='function'; // engine-mk2.js (Marcus's Mk II Navy 44) defines stability(); engine.js is the Laser
+const sink=(h,l)=>MK2?stability(h,l).sink:0;
+const ui={headsail:100,reef:0,load:0,heading:-78,main:null,heel:10,sun:.7,wind:true,pressure:false,wake:true,forces:true,playing:true,wakeAmt:1};
 // Marcus's beat / reach / run trims, interpolated between.
 const trimFor=h=>{const a=Math.abs(h),P=[[0,8,5],[40,18,12],[90,48,35],[170,82,68],[180,86,72]];
  let i=1;while(a>P[i][0])i++;const t=(a-P[i-1][0])/(P[i][0]-P[i-1][0]);return [lerp(P[i-1][1],P[i][1],t),lerp(P[i-1][2],P[i][2],t)]};
 function config(o={}){
  const u={...ui,...o},[m,j]=trimFor(u.heading),main=u.main??m;
- return {...defaults('wake'),shape:'sailboat',waterOn:true,ax:5.5,ay:2.75,az:2.25,L:17,cx:.36,cy:.24,cz:.5,re:100,ma:.045,
+ return {...defaults('wake'),shape:'sailboat',waterOn:true,ax:5.5,ay:2.75,az:MK2?2.6:2.25,L:17,cx:.36,cy:.24,cz:.5,re:100,ma:.045,
   profile:'uniform',ywall:'slip',zwall:'slip',collision:'MRT',model:'off',curve:true,
-  heading:u.heading,mainTrim:main,jibTrim:hold(j+(main-m)*.8,3,80),heel:-Math.sign(u.heading||1)*u.heel};
+  ...(MK2?{headsail:u.headsail,reef:u.reef,sink:sink(u.heel,u.load)/hullLOA}:{}),heading:u.heading,mainTrim:main,jibTrim:hold(j+(main-m)*.8,3,80),heel:-Math.sign(u.heading||1)*u.heel};
 }
 
 // Dials the music video turns. Everything sits at rest in the normal app.
@@ -36,7 +38,7 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,.02,900);
 const orbit=new OrbitControls(cam,renderer.domElement);
 Object.assign(orbit,{enableDamping:true,dampingFactor:.06,minDistance:.9,maxDistance:9,maxPolarAngle:1.535,enablePan:false,autoRotate:!calm,autoRotateSpeed:.22});
-orbit.target.set(.1,.62,0);cam.position.set(-1.5,.5,3.1);
+orbit.target.set(.1,.62,0);if(MK2)cam.position.set(2.35,1.12,2.48);else cam.position.set(-1.5,.5,3.1);
 orbit.addEventListener('start',()=>{orbit.autoRotate=false;flight=null});
 
 /* ---------- sky, shared by the dome and the water ---------- */
@@ -128,7 +130,7 @@ function drawBoat(c){
  g.setAttribute('position',F(pos,3));g.setAttribute('normal',F(nor,3));g.setAttribute('color',F(col,3));g.setAttribute('aSail',F(sail,1));
  g.setAttribute('aP',F(new Float32Array(sail.length),1));g.setIndex(idx);
  const lines=[];for(const [a,b] of o.lines)lines.push(...S(a),...S(b));
- for(const {part,rows} of o.surfaces)if(part>=3)for(const j of [6,12,18,24,31])for(let k=1;k<rows[j].length-2;k++)lines.push(...S(rows[j][k]),...S(rows[j][k+1]));
+ for(const {part,rows} of o.surfaces)if(MK2?part===4:part>=3)for(const j of MK2?[9,18,27]:[6,12,18,24,31])for(let k=1;k<rows[j].length-2;k++)lines.push(...S(rows[j][k]),...S(rows[j][k+1]));
  const lg=new THREE.BufferGeometry();lg.setAttribute('position',F(lines,3));
  boat.children.filter(m=>m.userData.hull).forEach(m=>{m.geometry.dispose();boat.remove(m)});
  const mesh=new THREE.Mesh(g,boatMat),rig=new THREE.LineSegments(lg,rigMat);
@@ -163,11 +165,11 @@ const water=new THREE.Mesh((()=>{const g=new THREE.PlaneGeometry(2,2,260,260).ro
  fragmentShader:skyGLSL+`uniform sampler2D uMirror,uWake;uniform vec2 uRes;uniform vec3 uDeep,uBoxA,uBoxB,uLight;uniform float uWave,uBio,uAlt,uSpd,uBend,uTrail;uniform vec4 uSwell;uniform vec2 uAft,uScroll;uniform vec4 uRing;varying vec3 vW;varying float vH;
  // Drawn wake, in the boat's frame: u is distance aft of the bow, v across. x height, y foam.
  vec3 wakeAt(vec2 p){
-  vec2 a=uAft,b=vec2(-a.y,a.x);float u=dot(p,a)+.47,v=dot(p,b);v-=uBend*u*u;
-  float av=abs(v),s=uSpd,vel=.7*s,fade=exp(-max(u,0.)/(1.4+5.*s)),k=6.283/max(2.69*vel*vel,.06)/.8; // Kelvin: transverse wavelength 2πV²/g, 1 unit = 4.2 m
+  vec2 a=uAft,b=vec2(-a.y,a.x);float u=dot(p,a)+${MK2?'.445':'.47'},v=dot(p,b);v-=uBend*u*u;
+  float av=abs(v),s=uSpd,vel=.7*s,fade=exp(-max(u,0.)/(1.4+5.*s)),k=6.283/max(2.69*vel*vel,.06)/.8; // Kelvin: transverse wavelength 2πV²/g, 1 unit = boat length
   float e=av-u*.354,w=.03+.075*u,arm=exp(-e*e/(w*w))*smoothstep(-.02,.2,u)*fade;
   float div=sin(k*(.5*u+.87*av)),inside=exp(-av*av/(.003+u*u*.1))*smoothstep(.5,1.3,u)*fade;
-  float hb=u<.47?.165*sqrt(clamp(u/.47,0.,1.)):mix(.165,.135,clamp((u-.47)/.53,0.,1.));
+  float hb=${MK2?'u<.50?.13*sin(1.57*clamp(u/.50,0.,1.)):mix(.13,.025,pow(clamp((u-.50)/.35,0.,1.),2.))':'u<.47?.165*sqrt(clamp(u/.47,0.,1.)):mix(.165,.135,clamp((u-.47)/.53,0.,1.))'};
   float bow=exp(-pow((av-hb-.012)/.026,2.))*step(0.,u)*smoothstep(1.05,.9,u)*mix(1.,.45,clamp(u*1.4,0.,1.));
   float tw=.08+.07*sqrt(max(u-.9,0.)),slick=exp(-v*v/(tw*tw*2.2))*smoothstep(.8,1.05,u)*exp(-max(u-1.,0.)/(1.5+4.*s)),trail=slick*exp(-max(u-1.,0.)/(.7+2.2*s));
   float h=(arm*div*.9+inside*sin(k*.8*u)*.4)*(.007+.018*s)+bow*.007*s;
@@ -376,11 +378,11 @@ const XY=(a,r)=>{const t=a*Math.PI/180;return [(Math.sin(t)*r).toFixed(1),(-Math
 svg.innerHTML=`<circle r="116" fill="#06222bd9"/><path d="M0 0L${XY(-35,104)}A104 104 0 0 1 ${XY(35,104)}Z" fill="#ff6b3d" opacity=".2"/>
 ${[...Array(36)].map((_,i)=>`<path d="M${XY(i*10,i%9?110:106)}L${XY(i*10,114)}" stroke="#f6f2e8" stroke-opacity="${i%9?.35:.9}" stroke-width="1.5"/>`).join('')}
 <g id="pts"></g><path d="M0-104V-74M-6-82L0-73L6-82" fill="none" stroke="#f6f2e8" stroke-width="2.5" stroke-linecap="round"/><text x="26" y="-84">Wind</text>
-<g id="hullD"><path d="M0-46C15-24 17 12 11 38H-11C-17 12-15-24 0-46Z" fill="#f6f2e8"/><path id="boomD" d="M0-14V34" stroke="#ff6b3d" stroke-width="5" stroke-linecap="round"/></g>
+<g id="hullD"><path d="M0-46C15-24 17 12 11 38H-11C-17 12-15-24 0-46Z" fill="#f6f2e8"/><path id="boomD" d="${MK2?'M0-9V25':'M0-14V34'}" stroke="#ff6b3d" stroke-width="5" stroke-linecap="round"/></g>
 <text id="hText" y="92" style="font-size:22px;font-weight:750"></text>`;
 function drawDial(){
  const h=ui.heading,[m]=trimFor(h),t=(ui.main??m)*Math.sign(h||1);
- $('hullD').setAttribute('transform',`rotate(${h})`);$('boomD').setAttribute('transform',`rotate(${-t} 0 -14)`);
+ $('hullD').setAttribute('transform',`rotate(${h})`);$('boomD').setAttribute('transform',`rotate(${-t} 0 ${MK2?-9:-14})`);
  $('hText').textContent=Math.abs(Math.round(h))+'°';svg.setAttribute('aria-valuenow',Math.round(h));
  svg.setAttribute('aria-valuetext',Math.abs(Math.round(h))+' degrees, '+(h<0?'starboard':'port')+' tack');
  const top=Math.max(.2,...polar.values());
@@ -393,6 +395,7 @@ function sync(restart=true,delay=160){
  const [m]=trimFor(ui.heading),main=ui.main??m;
  for(const [r,o,v,t] of [['rMain','oMain',main,Math.round(main)+'°'+(ui.main===null?' auto':'')],['rHeel','oHeel',ui.heel,Math.round(ui.heel)+'°']]){$(r).value=v;$(o).textContent=t}
  $('rSun').value=ui.sun*100;$('rWake').value=ui.wakeAmt*50;$('oWake').textContent=['Off','Gentle','Gentle','Medium','Splashy','Splashy'][Math.ceil(ui.wakeAmt*2.5)];for(const r of ['rMain','rHeel','rSun','rWake']){const e=$(r);e.style.setProperty('--p',100*(e.value-e.min)/(e.max-e.min)+'%')}
+ if(MK2)$('sailSummary').textContent=ui.headsail+'% · '+['Full','Reef 1','Reef 2'][ui.reef];
  drawDial();if(restart){drawBoat(config());clearTimeout(pending);pending=setTimeout(start,delay)}
 }
 let dragging=false;
@@ -405,7 +408,7 @@ $('rWake').oninput=e=>{ui.wakeAmt=e.target.value/50;sync(false)};
 $('gust').onclick=()=>{if(run)run.gust=Math.round(.6*run.p.L/run.p.U)};
 $('tack').onclick=()=>{stopTour();ui.heading=-ui.heading;sync()};
 const pause=()=>{ui.playing=!ui.playing;$('pause').textContent=ui.playing?'Pause':'Resume'};$('pause').onclick=pause;
-addEventListener('keydown',e=>{if(demo?.on)return;if($('about').open||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key===' '&&!e.target.closest('button,input')){e.preventDefault();pause()}if(e.key==='g')$('gust').click();if(e.key==='t')$('tack').click()});
+addEventListener('keydown',e=>{if(demo?.on)return;if($('setup')?.open||$('about').open||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key===' '&&!e.target.closest('button,input')){e.preventDefault();pause()}if(e.key==='g')$('gust').click();if(e.key==='t')$('tack').click()});
 $('more').onclick=()=>{const s=$('trim').classList.toggle('show');$('more').setAttribute('aria-expanded',s)};
 // Sail the polar: visit each heading, let the flow settle, log the drive.
 let tour=null;
@@ -417,9 +420,9 @@ $('looks').innerHTML='<button id="play"><svg viewBox="0 0 12 14" width="11" heig
 for(const [k] of looks)$('k-'+k).onclick=e=>{ui[k]=!ui[k];e.currentTarget.setAttribute('aria-pressed',ui[k]);if(run)derive(run)};
 $('info').onclick=()=>$('about').showModal();
 let flight=null;
-const cams={Chase:[2.75,.42,2.15],Beam:[-1.75,.42,2.75],Astern:null,Masthead:[.25,4.6,.35],Waterline:[-2.3,.11,2.0]};
+const cams=MK2?{Chase:[2.54,1.05,2.26],Beam:[2.4,.6,2.2],Astern:null,Masthead:[.25,4.6,.35],Waterline:[-2.3,.11,2.0]}:{Chase:[2.75,.42,2.15],Beam:[-1.75,.42,2.75],Astern:null,Masthead:[.25,4.6,.35],Waterline:[-2.3,.11,2.0]};
 $('cams').innerHTML=Object.keys(cams).map(k=>`<button id="c-${k}">${k}</button>`).join('');
-const dest=k=>{const a=boatAxes(config()).aft,v=cams[k]?new V3(...cams[k]):new V3(a[0]*3.1+a[2]*.5,.95,a[2]*3.1-a[0]*.5).add(orbit.target);const s=innerWidth<innerHeight?1.55:1.2;return v.sub(orbit.target).multiplyScalar(s).add(orbit.target)};
+const dest=k=>{const a=boatAxes(config()).aft,v=MK2&&k==='Beam'?new V3(-a[2]*3.14,.78,a[0]*3.14):cams[k]?new V3(...cams[k]):new V3(a[0]*3.1+a[2]*.5,.95,a[2]*3.1-a[0]*.5).add(orbit.target);const s=innerWidth<innerHeight?1.55:1.2;return v.sub(orbit.target).multiplyScalar(s).add(orbit.target)};
 for(const k in cams)$('c-'+k).onclick=()=>{orbit.autoRotate=false;flight={a:cam.position.clone(),b:dest(k),t:0};if(calm)flight.t=.99};
 
 /* ---------- frame ---------- */
@@ -431,7 +434,7 @@ let dpr=Math.min(devicePixelRatio||1,2);
 function size(){
  const w=innerWidth,h=innerHeight;cam.aspect=w/h;
  // lift the boat clear of the deck
- cam.setViewOffset(w,h,0,demo?.on?0:h*(w<860?.11:.125),w,h);cam.updateProjectionMatrix();
+ const compact=MK2&&w<=860&&h<720&&!demo?.on;cam.zoom=compact?.72:1;cam.setViewOffset(w,h,0,demo?.on?0:h*(compact?.025:w<860?.11:.125),w,h);cam.updateProjectionMatrix();
  renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);composer.setPixelRatio(dpr);composer.setSize(w,h);
  const W=Math.floor(w*dpr),H=Math.floor(h*dpr);mirrorRT.setSize(W>>1,H>>1);depthRT.setSize(W,H);wU.uRes.value.set(W,H);rU.uPx.value.set(W/2,H/2);
 }
@@ -470,7 +473,7 @@ function frame(now){
   ride.y+=((bow+st+pt+sb)/4*fade-ride.y)*k;ride.p+=(Math.atan2(bow-st,.9)*.85*fade-ride.p)*k;ride.r+=(Math.atan2(pt-sb,.34)*.4*fade-ride.r)*k;
   boat.position.y=ride.y;rv.set(bx*ride.p+ax*(ride.r+fx.lean),0,bz*ride.p+az*(ride.r+fx.lean));const ang=rv.length();boat.quaternion.setFromAxisAngle(ang>1e-6?rv.divideScalar(ang):rv.set(1,0,0),ang);
  }else{boat.rotation.copy(bob.set(.009*fx.sea*Math.sin(T*1.1)+fx.lean*la[0],0,.007*fx.sea*Math.sin(T*.83+1)+fx.lean*la[2]));boat.position.y=.004*fx.sea*Math.sin(T*1.35)}
- demo?.step(dt);
+ if(MK2)boat.position.y-=sink(ui.heel,ui.load)/hullLOA;demo?.step(dt);
  const r=run;
  // the drawn wake: speed follows the sails' drive, and the sea streams past from bow to stern
  if(r){const A=boatAxes(r.c).aft,go=demo?.on?fx.go:1;
@@ -488,7 +491,7 @@ function frame(now){
   if(++cnt%8===0){$('fDrive').textContent=loads.d.toFixed(2);$('fSide').textContent=loads.s.toFixed(2);
    $('bDrive').style.setProperty('--w',hold(loads.d*55,0,100)+'%');$('bSide').style.setProperty('--w',hold(loads.s*55,0,100)+'%');
    $('stat').textContent=`${(r.p.N/1000).toFixed(0)}k cells solved live at ${r.rate?r.rate.toFixed(0):'…'} steps/s on ${r.engine.name.split(' ')[0]}`}
-  if(r.t>2.6&&!r.logged){r.logged=true;polar.set(Math.round(r.c.heading),loads.d);drawDial();
+  if(r.t>2.6&&!r.logged&&(!MK2||r.c.headsail===ui.headsail&&r.c.reef===ui.reef)){r.logged=true;polar.set(Math.round(r.c.heading),loads.d);drawDial();
    if(tour){tour.shift();if(tour.length){ui.heading=tour[0];sync(true,0)}else{const s=[...polar].filter(p=>p[0]*ui.heading>0).sort((a,b)=>b[1]-a[1])[0];stopTour();ui.heading=s[0];sync(true,0);say(`Best drive at ${Math.abs(s[0])}°`);setTimeout(()=>say(''),2600)}}}}
  else{aDrive.visible=aSide.visible=false}
  bU.uPress.value=lerp(bU.uPress.value,ui.pressure?1:0,.1);
@@ -519,3 +522,74 @@ window.claude?.hot?.snapshot(()=>({heading:ui.heading,main:ui.main,heel:ui.heel,
 const boot=d=>{Object.assign(ui,d);setSun(ui.sun);sync(true,0);say('Meshing the boat');cam.position.copy(dest('Chase'));requestAnimationFrame(frame)};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot({});
 window.__lab={films,wU,wk,fx,get demo(){return demo},scene,composer,ui,cam,orbit,setSun,sync,dest,get run(){return run},get loads(){return loads},polar,get fps(){return fps}};
+// Mk II Navy 44 only: Marcus's Sails & stability panel.
+if(MK2){
+let inspection='sideView';
+const pretty=n=>Math.round(n).toLocaleString('en-US');
+function inspectBoat(){
+ const plan=inspection==='deckView',rig=inspection==='rigView',ctx=$('outline').getContext('2d');
+ const c=config({heel:0,heading:0,main:5}),p=params(c),o=makeDinghy(c,p);
+ const scale=rig?6:26;
+ const project=q=>{
+  const [x,y,z]=q.map((v,i)=>(v-o.base[i])*hullLOA/p.L);
+  return [640+scale*x,(rig?402:234)-scale*(plan?z:y),plan?y:z]
+ };
+ ctx.clearRect(0,0,1280,470);
+ const stroke=(a,b,color,w=1)=>{ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()};
+ for(let i=0;i<1280;i+=64)stroke([i,0],[i,470],'#ffffff0c');
+ for(let i=0;i<470;i+=64)stroke([0,i],[1280,i],'#ffffff0c');
+ const faces=[];
+ const paint=ctx.createLinearGradient(0,233,0,235);paint.addColorStop(0,"#edf3f9");paint.addColorStop(1,"#83b9c6");
+ for(const {part,rows,color} of o.surfaces){
+  if(!rig&&(part>=3||plan&&part===2))continue;
+  const r=rows.map(row=>row.map(project));
+  for(let i=1;i<r.length;i++)for(let j=1;j<r[i].length;j++){
+   const pts=[r[i-1][j-1],r[i][j-1],r[i][j],r[i-1][j]],deep=pts.reduce((s,q)=>s+q[2],0)/4;
+   const name=color(i-1,j-1),rgb=boatColors[name];
+   const tint=name==='lip'?'#467895':name==='hull'&&!plan&&!rig?paint:'rgb('+rgb.join(',')+')';
+   faces.push({pts,deep,tint})
+  }
+ }
+ for(const {pts,deep,tint} of faces.sort((a,b)=>a.deep-b.deep)){
+  ctx.fillStyle=ctx.strokeStyle=tint;ctx.lineWidth=1.1;ctx.beginPath();for(const [x,y] of pts)ctx.lineTo(x,y);ctx.closePath();ctx.fill();ctx.stroke()
+ }
+ for(const [a,b] of o.lines){
+  const A=project(a),B=project(b);
+  if(!rig&&(plan||A[1]<0||B[1]<0))continue;
+  stroke(A,B,rig?'#708e9c':'#9fbcc6',rig?2.3:1.6)
+ }
+ ctx.font='600 26px Archivo, sans-serif';ctx.fillStyle='#d3e7e9';
+ if(!plan&&!rig){
+  ctx.setLineDash([14,9]);stroke([0,234],[1280,234],'#4de8d9',3);ctx.setLineDash([]);
+  ctx.fillText('7.638 ft draft',92,356);ctx.fillText('Spade rudder',1020,439);
+  ctx.fillText('Flared keel',335,422);
+ }else if(rig){
+  ctx.fillText('Mast  63.09 ft',740,63);ctx.fillText('Main  '+[498,350,270][ui.reef]+' ft²',850,247);
+  ctx.fillText('Headsail  '+ui.headsail+'%',126,247);
+ }
+ $('area').textContent=pretty((o.areas[3]+o.areas[4])*hullLOA**2)+' ft² modeled sail area';
+ $('caption').textContent=plan?'Deck layout · Bow to the left. Sails and boom hidden.':rig?'Upright sail plan · Sheet angles fixed for comparison.':'Upright lightship · 44.30 ft overall · 36.75 ft waterline · 12.725 ft beam';
+}
+function readStability(){
+ const r=stability(ui.heel,ui.load);
+ $('weight').textContent=pretty(r.W)+' lb';$('gz').textContent=r.gz.toFixed(2)+' ft';$('moment').textContent=pretty(r.rm)+' lb·ft';
+ $('heelVal').textContent=ui.heel+'°';$('loadVal').textContent=pretty(ui.load)+' lb';
+ for(const [id,val] of [['incline',ui.heel],['payload',ui.load]]){const e=$(id);e.value=val;e.style.setProperty('--p',100*val/e.max+'%')}
+}
+$('sailsBtn').onclick=()=>{
+ stopTour();$('selJib').value=ui.headsail;$('selReef').value=ui.reef;readStability();inspectBoat();$('setup').showModal();$('setup').scrollTop=0
+};
+$('done').onclick=()=>$('setup').close();
+$('hideTrim').onclick=()=>$('more').click();
+for(const id of ['sideView','deckView','rigView'])$(id).onclick=()=>{
+ $(inspection).setAttribute('aria-pressed','false');inspection=id;$(id).setAttribute('aria-pressed','true');inspectBoat()
+};
+for(const [id,k] of [['selJib','headsail'],['selReef','reef'],['incline','heel'],['payload','load']]){
+ $(id).oninput=()=>{
+  ui[k]=+$(id).value;polar.clear();readStability();
+  if(id.startsWith('sel'))inspectBoat();
+  clearTimeout(pending);clearTimeout(refreshMesh);refreshMesh=setTimeout(()=>sync(true,0),id.startsWith('sel')?0:140)
+ }
+}
+let refreshMesh=0;
+}
