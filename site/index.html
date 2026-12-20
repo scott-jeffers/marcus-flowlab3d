@@ -68,7 +68,19 @@ body.demo.idle #show{opacity:0}body.demo.idle{cursor:none}body.demo.idle #gl{cur
  #trim{grid-column:1/-1;width:100%;display:none}#trim.show{display:block}#more{display:block;width:100%;background:#ffffff1c;margin-top:8px}
  #loads p{display:none}
 }
-.boat{display:inline-block;margin-top:2px;font-size:13px;letter-spacing:.07em;color:#ffd27b;text-decoration:none;font-weight:700}.boat:hover{text-decoration:underline}
+.boat{display:inline-block;margin-top:2px;font-size:13px;letter-spacing:.07em;color:#ffd27b;text-decoration:none;font-weight:700}.boat:hover{text-decoration:underline}.boat{text-shadow:0 1px 6px #000c}.narrow{display:none}
+@media(max-width:600px){
+ header{inset:10px 8px auto;gap:6px}h1{font-size:20px}.boat{font-size:11px}
+ #looks{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px;border-radius:12px}#looks::-webkit-scrollbar{display:none}
+ .wide{display:none}.narrow{display:inline}
+ #looks{gap:1px}#looks button{flex:none!important;min-height:34px;padding:0 7.5px;font-size:13px}
+ #cams{top:104px;left:4px;right:4px;flex-direction:row;justify-content:space-between}#cams button{font-size:12px;min-height:30px;padding:0 6px}
+ #deck{inset:auto 8px 8px;grid-template-columns:minmax(0,1fr) 118px;gap:6px}
+ #dial{width:118px;height:118px}
+ #loads{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;padding:8px 10px}
+ #loads span{font-size:12px}#loads b{font-size:18px}#loads i{margin:2px 0 4px}
+ #loads button{min-height:34px;font-size:13px;margin:4px 0 0!important;padding:0 6px}#loads button:only-of-type{grid-column:1/-1}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 </head><body>
